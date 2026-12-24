@@ -3,9 +3,10 @@ import {
   ATLAS_GRID_COLS,
   ATLAS_GRID_ROWS,
 } from '@/engine/TypographyGenerator';
+import { withBasePath } from '@/config/experience';
 import { createSeededRandom } from '@/utils/particleSampler';
 
-export const DEFAULT_FINALE_IMAGE = '/images/dg-team.jpg';
+export const DEFAULT_FINALE_IMAGE = withBasePath('/images/dg-team.jpg');
 
 const PHOTO_VERT = /* glsl */ `
 varying vec2 vUv;

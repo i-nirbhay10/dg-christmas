@@ -1,4 +1,4 @@
-import type { StoryChapterId } from '@/config/experience';
+import { withBasePath, type StoryChapterId } from '@/config/experience';
 
 /**
  * Real-time Audio & Beat Analysis Engine powered by the user's uploaded Christmas MP3
@@ -10,7 +10,7 @@ import type { StoryChapterId } from '@/config/experience';
  * beat-snapped chapter transitions with zero per-frame heap allocations.
  */
 
-export const CHRISTMAS_AUDIO_URL = '/audio/christmas-track.mp3';
+export const CHRISTMAS_AUDIO_URL = withBasePath('/audio/christmas-track.mp3');
 
 export interface AudioFeatures {
   bass: number;        // 0..1 smoothed low-end kick energy (20-180 Hz)
