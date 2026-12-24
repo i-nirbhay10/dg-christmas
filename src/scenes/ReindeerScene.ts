@@ -346,7 +346,7 @@ export function transformRigParticle(
 
 export interface ReindeerSceneHandle {
   group: THREE.Group;
-  update: (globalTime: number, progress: number, visibility: number, reducedMotion: boolean) => void;
+  update: (globalTime: number, progress: number, visibility: number, reducedMotion: boolean, beatPulse?: number, audioHigh?: number) => void;
   setParallax: (x: number, y: number) => void;
   dispose: () => void;
 }
@@ -421,6 +421,10 @@ export function createReindeerScene(atlasTexture: THREE.Texture): ReindeerSceneH
       uWaveAmp: { value: 0 },
       uDynamicBlend: { value: 0 },
       uReducedMotion: { value: 0 },
+      uTransitionEnergy: { value: 0 },
+      uFlowDir: { value: new THREE.Vector2(0, 0) },
+      uBeatPulse: { value: 0 },
+      uAudioHigh: { value: 0 },
       uParallax: { value: new THREE.Vector2(0, 0) },
       uFogColor: { value: new THREE.Color(DG_COLORS.deepGreen) },
     },
@@ -484,7 +488,7 @@ export function createReindeerScene(atlasTexture: THREE.Texture): ReindeerSceneH
 
   return {
     group,
-    update: (globalTime, progress, visibility, reducedMotion) => {
+    update: (globalTime, progress, visibility, reducedMotion, beatPulse = 0, audioHigh = 0) => {
       group.visible = visibility > 0.004;
       if (!group.visible) return;
 
@@ -513,6 +517,10 @@ export function createReindeerScene(atlasTexture: THREE.Texture): ReindeerSceneH
       mat.uniforms.uExplode.value = dissolve * 0.78;
       mat.uniforms.uExplodeCenter.value.set(travelX - 1.2, travelY - 0.4, 0);
       mat.uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
+      mat.uniforms.uTransitionEnergy.value = Math.min(1, dissolve * 0.9 + (1 - visibility) * 0.45);
+      mat.uniforms.uFlowDir.value.set(0.85, 0.45);
+      mat.uniforms.uBeatPulse.value = beatPulse;
+      mat.uniforms.uAudioHigh.value = audioHigh;
 
       gMat.uniforms.uTime.value = globalTime;
       gMat.uniforms.uGlobalAlpha.value = visibility * 0.85;

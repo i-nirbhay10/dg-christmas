@@ -16,7 +16,9 @@ export interface GiftSceneHandle {
     progress: number,
     visibility: number,
     reducedMotion: boolean,
-    onGiftExplode?: (giftIndex: number) => void
+    onGiftExplode?: (giftIndex: number) => void,
+    beatPulse?: number,
+    audioHigh?: number
   ) => void;
   setParallax: (x: number, y: number) => void;
   resetEvents: () => void;
@@ -216,6 +218,10 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
       uWaveAmp: { value: 0 },
       uDynamicBlend: { value: 0 },
       uReducedMotion: { value: 0 },
+      uTransitionEnergy: { value: 0 },
+      uFlowDir: { value: new THREE.Vector2(0, 0) },
+      uBeatPulse: { value: 0 },
+      uAudioHigh: { value: 0 },
       uParallax: { value: new THREE.Vector2(0, 0) },
       uFogColor: { value: new THREE.Color(DG_COLORS.deepGreen) },
     },
@@ -231,21 +237,28 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
   const tmpVec = new THREE.Vector3();
   const explodedFlags = new Set<number>();
   const giftPositions = GIFT_TRAJECTORIES.map(() => new THREE.Vector3());
+  const stateBuffer = GIFT_TRAJECTORIES.map((_, idx) => ({
+    active: false,
+    progress: 0,
+    exploding: false,
+    explodeProgress: 0,
+    pos: giftPositions[idx],
+  }));
 
   return {
     group,
     resetEvents: () => {
       explodedFlags.clear();
     },
-    update: (globalTime, progress, visibility, reducedMotion, onGiftExplode) => {
+    update: (globalTime, progress, visibility, reducedMotion, onGiftExplode, beatPulse = 0, audioHigh = 0) => {
       group.visible = visibility > 0.004;
       if (!group.visible) return;
 
       const tNorm = Math.max(0, Math.min(1, progress));
-      const states = GIFT_TRAJECTORIES.map((g, idx) => {
-        const pos = giftPositions[idx];
-        const st = evaluateGiftPosition(g, tNorm, pos);
-        // Remap explosion decay cleanly across remaining flight window
+      for (let idx = 0; idx < GIFT_TRAJECTORIES.length; idx++) {
+        const g = GIFT_TRAJECTORIES[idx];
+        const sb = stateBuffer[idx];
+        const st = evaluateGiftPosition(g, tNorm, sb.pos);
         const elapsedAfterLand = Math.max(0, tNorm - (g.tossTime + g.duration));
         const customExplodeT = Math.min(1, elapsedAfterLand / 0.22);
         const exploding = tNorm >= g.tossTime + g.duration && customExplodeT < 1;
@@ -255,18 +268,15 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
         } else if (tNorm < g.tossTime + g.duration) {
           explodedFlags.delete(idx);
         }
-        return {
-          active: st.active || exploding,
-          progress: st.progress,
-          exploding,
-          explodeProgress: customExplodeT,
-          pos,
-        };
-      });
+        sb.active = st.active || exploding;
+        sb.progress = st.progress;
+        sb.exploding = exploding;
+        sb.explodeProgress = customExplodeT;
+      }
 
       for (let i = 0; i < count; i++) {
         const u = units[i];
-        const st = states[u.giftIndex];
+        const st = stateBuffer[u.giftIndex];
         if (!st.active) {
           metaArr[i * 4 + 2] = 0;
           continue;
@@ -297,6 +307,8 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
       mat.uniforms.uTime.value = globalTime;
       mat.uniforms.uGlobalAlpha.value = visibility;
       mat.uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
+      mat.uniforms.uBeatPulse.value = beatPulse;
+      mat.uniforms.uAudioHigh.value = audioHigh;
     },
     setParallax: (x, y) => {
       mat.uniforms.uParallax.value.set(x, y);

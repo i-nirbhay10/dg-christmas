@@ -262,7 +262,7 @@ export function createSnowfall(
   });
 
   const snowMesh = new THREE.Mesh(geo, snowMat);
-  snowMesh.renderOrder = 2;
+  snowMesh.renderOrder = 5;
   snowMesh.frustumCulled = false;
 
   // Deep sky twinkling starfield

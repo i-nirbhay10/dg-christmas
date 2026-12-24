@@ -11,11 +11,14 @@ import { Sparkles } from 'lucide-react';
 
 export function ChristmasExperience() {
   const [entered, setEntered] = useState(false);
+  const [replayCount, setReplayCount] = useState(0);
   const [storyState, setStoryState] = useState<StoryUIState>({
     chapter: 'opening',
     showTagline: false,
     showGreeting: false,
+    showFinaleCaption: false,
   });
+  const [finaleImageUrl, setFinaleImageUrl] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(0.65);
   const [recipientName, setRecipientName] = useState<string>(EXPERIENCE_CONFIG.defaultRecipientName);
@@ -36,6 +39,12 @@ export function ChristmasExperience() {
     audioManager.setMuted(muted);
     audioManager.playMagicChime();
     setEntered(true);
+  };
+
+  const handleReplay = () => {
+    audioManager.unlock();
+    audioManager.restart();
+    setReplayCount((c) => c + 1);
   };
 
   const handleToggleMute = () => {
@@ -61,6 +70,7 @@ export function ChristmasExperience() {
 
   const showOpeningTagline = entered && storyState.showTagline;
   const showGreeting = entered && storyState.showGreeting;
+  const showFinaleCaption = entered && storyState.showFinaleCaption;
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#071422] select-none">
@@ -68,6 +78,8 @@ export function ChristmasExperience() {
       {!webglError ? (
         <SceneManager
           entered={entered}
+          replayCount={replayCount}
+          finaleImageUrl={finaleImageUrl}
           onStoryStateChange={handleStoryStateChange}
           onContextLost={handleContextLost}
         />
@@ -212,6 +224,7 @@ export function ChristmasExperience() {
           muted={muted}
           volume={volume}
           recipientName={recipientName}
+          onReplay={handleReplay}
           onToggleMute={handleToggleMute}
           onVolumeChange={handleVolumeChange}
           onOpenUpload={() => setUploadOpen(true)}
@@ -219,8 +232,41 @@ export function ChristmasExperience() {
         />
       )}
 
+      {/* Subtle Cinematic Caption + Quick Photo Swap once Finale D/G Artwork completes */}
+      <AnimatePresence>
+        {showFinaleCaption && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 1.0 }}
+            className="pointer-events-none fixed inset-x-0 bottom-5 sm:bottom-7 z-15 flex flex-col items-center gap-2 px-6 text-center"
+          >
+            <p className="font-display text-xs sm:text-sm tracking-[0.28em] text-[#E8F5FF] frost-glow-text uppercase">
+              Written in Thousands of D &amp; G Characters
+            </p>
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
+              <p className="font-editorial text-base sm:text-lg italic text-[#BAE6FD]/85">
+                {EXPERIENCE_CONFIG.tagline}
+              </p>
+              <button
+                type="button"
+                onClick={() => setUploadOpen(true)}
+                className="glass-pill rounded-full px-3.5 py-1 text-[10px] tracking-[0.2em] text-[#E8F5FF] uppercase transition hover:border-[#BAE6FD]/70 hover:text-white"
+              >
+                Try Your Photo
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Photo -> DG Typography Artwork Modal Studio */}
-      <UploadExperience open={uploadOpen} onClose={() => setUploadOpen(false)} />
+      <UploadExperience
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onImageSelected={(url) => setFinaleImageUrl(url)}
+      />
     </main>
   );
 }

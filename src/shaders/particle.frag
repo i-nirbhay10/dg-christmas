@@ -10,6 +10,7 @@ varying float vGlyph;
 varying float vSparkle;
 varying float vDepth;
 varying float vRole;
+varying float vTransition;
 
 void main() {
   if (vAlpha < 0.006) discard;
@@ -34,12 +35,15 @@ void main() {
   float sparkleBoost = max(0.0, vSparkle - 0.62);
   float roleGlow = vRole > 1.5 && vRole < 2.5 ? 1.55 : (vRole > 0.8 && vRole < 1.5 ? 1.32 : 1.0);
 
-  // Crisp diamond-white frost core highlight inside letter strokes
-  vec3 hotCoreColor = mix(vColor, vec3(0.95, 0.985, 1.0), clamp(0.36 + sparkleBoost * 0.6, 0.0, 0.92));
+  // Crisp diamond-white frost core highlight + soft glowing aurora trail bloom during transitions
+  vec3 auroraEdge = vec3(0.42, 0.88, 0.94);
+  vec3 hotCoreColor = mix(vColor, vec3(0.95, 0.985, 1.0), clamp(0.36 + sparkleBoost * 0.6 + vTransition * 0.18, 0.0, 0.94));
+  vec3 trailTint = mix(vColor, auroraEdge, 0.3 + vTransition * 0.35);
+  float trailBoost = 1.0 + vTransition * 0.42;
   vec3 finalColor =
     hotCoreColor * core * (1.28 + sparkleBoost * 0.55) +
-    vColor * midGlow * 0.76 * uGlowIntensity * roleGlow +
-    mix(vColor, vec3(0.55, 0.84, 1.0), 0.28) * wideGlow * 0.3 * uGlowIntensity * roleGlow;
+    trailTint * midGlow * 0.76 * uGlowIntensity * roleGlow * trailBoost +
+    mix(trailTint, vec3(0.55, 0.84, 1.0), 0.32) * wideGlow * 0.3 * uGlowIntensity * roleGlow * (1.0 + vTransition * 0.55);
 
   float energy = clamp(core * 1.12 + midGlow * 0.65 + wideGlow * 0.36, 0.0, 1.0);
   float alpha = energy * vAlpha;

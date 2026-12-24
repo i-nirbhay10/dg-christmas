@@ -4,6 +4,11 @@ uniform vec3 uAccent;
 uniform float uAuroraIntensity;
 uniform float uWarmth;
 uniform float uReducedMotion;
+uniform float uTransitionFog;  // 0..1 luminous winter mist sweep during handoffs
+uniform float uAuroraPulse;    // 0..1 aurora wave swell during handoffs
+uniform float uFrostBloom;     // 0..1 crystalline edge shimmer during handoffs
+uniform float uBeatPulse;      // 0..1 live musical kick pulse
+uniform float uAudioEnergy;    // 0..1 overall track loudness
 
 varying vec2 vUv;
 
@@ -57,8 +62,8 @@ void main() {
   vec2 moonPos = vec2(0.76, 0.76) + (uCenter - 0.5) * 0.12;
   float moonDist = length((uv - moonPos) * vec2(1.65, 1.0));
   float moonDisc = smoothstep(0.048, 0.040, moonDist);
-  float moonHalo = exp(-moonDist * moonDist * 26.0) * 0.38;
-  float iceRing = exp(-pow(moonDist - 0.17, 2.0) * 260.0) * 0.16; // faint glacial halo ring
+  float moonHalo = exp(-moonDist * moonDist * 26.0) * (0.38 + uBeatPulse * 0.24);
+  float iceRing = exp(-pow(moonDist - 0.17 - uBeatPulse * 0.012, 2.0) * 260.0) * (0.16 + uBeatPulse * 0.18); // glacial halo pulses on beat
   col += snowMist * (moonDisc * 0.72 + moonHalo + iceRing);
 
   // Shimmering Aurora Borealis curtains undulating softly across upper sky
@@ -69,7 +74,14 @@ void main() {
   vec3 auroraCol = mix(borealisTeal, iceCyan, smoothstep(0.2, 0.8, uv.x));
   auroraCol = mix(auroraCol, auroraViolet, 0.28 * sin(uv.x * 3.5 + t * 0.2) + 0.28);
   auroraCol = mix(auroraCol, uAccent, 0.2);
-  col += auroraCol * auroraCurtain * 0.22 * uAuroraIntensity;
+  col += auroraCol * auroraCurtain * (0.22 * uAuroraIntensity + 0.16 * uAuroraPulse + 0.24 * uAudioEnergy);
+
+  // Subtle aurora-inspired diagonal light ribbon sweeping across sky during transitions
+  if (uAuroraPulse > 0.005) {
+    float sweep = sin(uv.x * 3.4 - uv.y * 1.9 + t * 0.55) * 0.5 + 0.5;
+    float sweepBand = pow(sweep, 4.0) * smoothstep(0.05, 0.55, uv.y) * smoothstep(0.98, 0.45, uv.y);
+    col += mix(borealisTeal, iceCyan, sweep) * sweepBand * 0.12 * uAuroraPulse;
+  }
 
   // Volumetric diamond-frost hero spotlight behind center formation
   float heroGlow = exp(-dist * dist * 2.8);
@@ -95,11 +107,18 @@ void main() {
 
   // Delicate icy crystalline frost pattern creeping inward along viewport edges
   float edgeDist = length((uv - 0.5) * vec2(1.15, 1.12));
-  float frostMask = smoothstep(0.46, 0.84, edgeDist);
+  float frostMask = smoothstep(0.46 - uFrostBloom * 0.08, 0.84, edgeDist);
   float crystalNoise = fbm(uv * 16.0 + vec2(fbm(uv * 9.0) * 1.4));
   float veins = pow(max(0.0, 1.0 - abs(crystalNoise - 0.5) * 4.2), 3.0);
-  float frostGlow = frostMask * (veins * 0.22 + crystalNoise * 0.08);
+  float frostGlow = frostMask * (veins * (0.22 + uFrostBloom * 0.24 + uBeatPulse * 0.18) + crystalNoise * (0.08 + uFrostBloom * 0.06));
   col += mix(iceCyan, snowMist, 0.65) * frostGlow;
+
+  // Soft luminous winter mist veil gliding across during scene transitions (never fades to black)
+  if (uTransitionFog > 0.004) {
+    float fogNoise = fbm(vec2(uv.x * 3.8 + t * 0.22, uv.y * 2.4 - t * 0.08));
+    float mistBand = smoothstep(0.0, 0.65, 1.0 - abs(uv.y - 0.44) * 1.55);
+    col = mix(col, mix(frostHorizon, snowMist, 0.48), mistBand * fogNoise * 0.22 * uTransitionFog);
+  }
 
   // Soft outer winter vignette + anti-banding dither
   float vignette = smoothstep(1.62, 0.48, length((uv - 0.5) * vec2(1.15, 1.05)));

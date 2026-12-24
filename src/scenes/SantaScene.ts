@@ -166,7 +166,7 @@ function buildSantaAndSleigh(): StaticPart[] {
 
 export interface SantaSceneHandle {
   group: THREE.Group;
-  update: (globalTime: number, progress: number, visibility: number, reducedMotion: boolean) => void;
+  update: (globalTime: number, progress: number, visibility: number, reducedMotion: boolean, beatPulse?: number, audioHigh?: number) => void;
   setParallax: (x: number, y: number) => void;
   dispose: () => void;
 }
@@ -314,6 +314,10 @@ export function createSantaScene(atlasTexture: THREE.Texture): SantaSceneHandle 
       uWaveAmp: { value: 0 },
       uDynamicBlend: { value: 0 },
       uReducedMotion: { value: 0 },
+      uTransitionEnergy: { value: 0 },
+      uFlowDir: { value: new THREE.Vector2(0, 0) },
+      uBeatPulse: { value: 0 },
+      uAudioHigh: { value: 0 },
       uParallax: { value: new THREE.Vector2(0, 0) },
       uFogColor: { value: new THREE.Color(DG_COLORS.deepGreen) },
     },
@@ -335,7 +339,7 @@ export function createSantaScene(atlasTexture: THREE.Texture): SantaSceneHandle 
 
   return {
     group,
-    update: (globalTime, progress, visibility, reducedMotion) => {
+    update: (globalTime, progress, visibility, reducedMotion, beatPulse = 0, audioHigh = 0) => {
       group.visible = visibility > 0.004;
       if (!group.visible) return;
 
@@ -400,6 +404,10 @@ export function createSantaScene(atlasTexture: THREE.Texture): SantaSceneHandle 
       mat.uniforms.uTime.value = globalTime;
       mat.uniforms.uGlobalAlpha.value = visibility;
       mat.uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
+      mat.uniforms.uTransitionEnergy.value = Math.max(0, (1 - visibility) * 0.55);
+      mat.uniforms.uFlowDir.value.set(0.7, -0.35);
+      mat.uniforms.uBeatPulse.value = beatPulse;
+      mat.uniforms.uAudioHigh.value = audioHigh;
     },
     setParallax: (x, y) => {
       mat.uniforms.uParallax.value.set(x, y);

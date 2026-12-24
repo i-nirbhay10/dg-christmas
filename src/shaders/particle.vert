@@ -18,6 +18,10 @@ uniform vec3 uExplodeCenter;
 uniform float uWaveAmp;
 uniform float uDynamicBlend;
 uniform float uReducedMotion;
+uniform float uTransitionEnergy; // 0..1 smooth bell curve peaking mid-handoff
+uniform vec2 uFlowDir;           // directional winter breeze carrying particles into next scene
+uniform float uBeatPulse;        // 0..1 real-time musical beat kick impulse
+uniform float uAudioHigh;        // 0..1 sleigh-bell / high-frequency sparkle
 uniform vec2 uParallax;
 
 varying vec2 vUv;
@@ -27,6 +31,7 @@ varying float vGlyph;
 varying float vSparkle;
 varying float vDepth;
 varying float vRole;
+varying float vTransition;
 
 float hash11(float p) {
   p = fract(p * 0.1031);
@@ -61,6 +66,18 @@ void main() {
   // Living swirl arc during morph transitions
   if (uMorph > 0.001 && uMorph < 0.999 && uSwirlAmp > 0.001) {
     pos += swirlOffset(pos, easedT, aSeed.x, uSwirlAmp * motionScale);
+  }
+
+  // Organic wind-ribbon flow & curling turbulence bridging adjacent scenes
+  float transEnv = clamp(uTransitionEnergy, 0.0, 1.0) * motionScale;
+  if (transEnv > 0.001) {
+    float phSeed = aSeed.x * 6.2831853;
+    float driftWave = sin(pos.y * 0.58 + uTime * 2.1 + phSeed) * cos(pos.x * 0.42 - uTime * 1.45);
+    float windStrength = transEnv * (0.35 + aSeed.y * 0.85);
+    pos.xy += uFlowDir * windStrength * 1.18;
+    pos.x += driftWave * transEnv * 0.55;
+    pos.y += sin(pos.x * 0.52 + uTime * 1.85 + phSeed * 1.4) * transEnv * 0.42;
+    pos.z += cos(pos.y * 0.48 - uTime * 1.35 + phSeed) * transEnv * 0.48;
   }
 
   // Gentle breathing ambient drift
@@ -107,27 +124,31 @@ void main() {
     twinkle = 0.85 + 0.55 * sin(uTime * 4.2 + ph * 5.0);
   }
 
-  // Slow organic glyph spin
-  float spin = meta.y + sin(uTime * (0.35 + aSeed.z * 0.35) + ph) * 0.14 * motionScale;
+  // Subtle crystalline spin acceleration during transitions
+  float spin = meta.y + sin(uTime * (0.35 + aSeed.z * 0.35) + ph) * (0.14 + transEnv * 0.45) * motionScale;
   float cs = cos(spin);
   float sn = sin(spin);
   vec2 localQuad = position.xy;
   vec2 rotated = vec2(localQuad.x * cs - localQuad.y * sn, localQuad.x * sn + localQuad.y * cs);
 
-  float pulseScale = 1.0 + (aSeed.w > 0.8 ? 0.16 * (twinkle - 0.8) : 0.0);
+  float pulseScale = 1.0 + (aSeed.w > 0.8 ? 0.16 * (twinkle - 0.8) : 0.0) + uBeatPulse * (aSeed.w > 0.8 ? 0.16 : 0.08);
   float glyphSize = meta.x * uSizeScale * pulseScale;
   // Smooth C2 size bloom envelope during morph transitions (zero threshold snap)
-  float morphBoost = 1.0 + sin(easedT * 3.14159265) * 0.11 * smoothstep(0.0, 0.75, uSwirlAmp);
+  float morphBoost = 1.0 + sin(easedT * 3.14159265) * 0.11 * smoothstep(0.0, 0.75, uSwirlAmp) + transEnv * 0.08;
   mvCenter.xy += rotated * glyphSize * morphBoost;
 
   gl_Position = projectionMatrix * mvCenter;
 
   vUv = uv;
   vColor = col;
-  vGlyph = easedT < 0.5 ? aMetaA.w : aMetaB.w;
+  // Briefly shimmer a subset of transitioning D/G particles into 6-petal D/G snowflake rosettes
+  float baseGlyph = easedT < 0.5 ? aMetaA.w : aMetaB.w;
+  bool glintFlake = transEnv > 0.32 && aSeed.x > 0.84;
+  vGlyph = glintFlake ? 7.0 : baseGlyph;
   vRole = aSeed.w;
-  vSparkle = twinkle;
+  vSparkle = twinkle + transEnv * 0.35 + uBeatPulse * 0.42 + uAudioHigh * 0.32;
   vDepth = depthDist;
+  vTransition = transEnv;
 
   float nearFade = smoothstep(1.2, 3.2, depthDist);
   float farFade = 1.0 - smoothstep(32.0, 56.0, depthDist);

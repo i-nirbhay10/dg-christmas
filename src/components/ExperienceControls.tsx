@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, UserPen, Check, X } from 'lucide-react';
+import { RotateCcw, Upload, UserPen, Check, X } from 'lucide-react';
 import { EXPERIENCE_CONFIG, SCENES, StoryChapterId } from '@/config/experience';
 import { AudioController } from './AudioController';
 
@@ -11,6 +11,7 @@ interface ExperienceControlsProps {
   muted: boolean;
   volume: number;
   recipientName: string;
+  onReplay: () => void;
   onToggleMute: () => void;
   onVolumeChange: (val: number) => void;
   onOpenUpload: () => void;
@@ -22,6 +23,7 @@ export function ExperienceControls({
   muted,
   volume,
   recipientName,
+  onReplay,
   onToggleMute,
   onVolumeChange,
   onOpenUpload,
@@ -135,6 +137,16 @@ export function ExperienceControls({
           <Upload className="h-3.5 w-3.5 text-[#7DD3FC]" />
           <span className="hidden sm:inline">Photo to DG Art</span>
           <span className="sm:hidden">Upload</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onReplay}
+          aria-label="Replay experience"
+          title="Replay from beginning"
+          className="glass-pill flex h-9 w-9 items-center justify-center rounded-full text-[#BAE6FD] transition hover:border-[#BAE6FD]/60 hover:text-white"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
         </button>
 
         <AudioController

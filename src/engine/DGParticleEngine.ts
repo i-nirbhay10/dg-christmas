@@ -117,6 +117,10 @@ export class DGParticleEngine {
         uWaveAmp: { value: 0 },
         uDynamicBlend: { value: 0 },
         uReducedMotion: { value: 0 },
+        uTransitionEnergy: { value: 0 },
+        uFlowDir: { value: new THREE.Vector2(0, 0) },
+        uBeatPulse: { value: 0 },
+        uAudioHigh: { value: 0 },
         uParallax: { value: new THREE.Vector2(0, 0) },
         uFogColor: { value: new THREE.Color(options.fogColor ?? '#0E2740') },
       },
@@ -241,6 +245,17 @@ export class DGParticleEngine {
 
   setReducedMotion(reduced: boolean): void {
     this.material.uniforms.uReducedMotion.value = reduced ? 1 : 0;
+  }
+
+  setTransitionEffect(energy: number, flowX: number, flowY: number, waveAmp = 0): void {
+    this.material.uniforms.uTransitionEnergy.value = energy;
+    this.material.uniforms.uFlowDir.value.set(flowX, flowY);
+    this.material.uniforms.uWaveAmp.value = waveAmp;
+  }
+
+  setAudioBeat(beatPulse: number, audioHigh: number): void {
+    this.material.uniforms.uBeatPulse.value = beatPulse;
+    this.material.uniforms.uAudioHigh.value = audioHigh;
   }
 
   dispose(): void {

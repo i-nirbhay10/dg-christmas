@@ -5,6 +5,7 @@ import {
   createSeededRandom,
   hexToRgb,
   lerpRgb,
+  normalizePointsToCount,
   packFormation,
   sampleTextToParticles,
 } from '@/utils/particleSampler';
@@ -44,34 +45,18 @@ export function buildFinalGreetingFormation(targetCount: number): FormationData 
     defaultScale: 0.145,
     seed: 601,
   });
+  const dgSampled = normalizePointsToCount(dgRaw, monogramBudget, 602);
   for (let i = 0; i < monogramBudget; i++) {
-    const src = dgRaw.length > 0 ? dgRaw[i % dgRaw.length] : null;
-    if (src) {
-      pts.push({
-        ...src,
-        x: src.x + (rng() - 0.5) * 0.04,
-        y: crestY + src.y + (rng() - 0.5) * 0.04,
-        z: 0.15 + src.z,
-        scale: 0.135 + rng() * 0.055,
-        opacity: 0.96,
-        role: rng() > 0.72 ? 2 : 1,
-      });
-    } else {
-      const a = (i / monogramBudget) * Math.PI * 2;
-      pts.push({
-        x: Math.cos(a) * 1.15,
-        y: crestY + Math.sin(a) * 1.15,
-        z: 0.2,
-        r: goldBright[0],
-        g: goldBright[1],
-        b: goldBright[2],
-        scale: 0.14,
-        rotZ: 0,
-        opacity: 0.95,
-        glyphIndex: i % 2 === 0 ? 0 : 1,
-        role: 1,
-      });
-    }
+    const src = dgSampled[i];
+    pts.push({
+      ...src,
+      x: src.x,
+      y: crestY + src.y,
+      z: 0.15 + src.z * 0.7,
+      scale: 0.105 + rng() * 0.04,
+      opacity: 0.85,
+      role: rng() > 0.76 ? 2 : 1,
+    });
   }
 
   // 2) Lush evergreen laurel wreath encircling the DG monogram with crimson holly berries & golden bow

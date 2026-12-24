@@ -19,9 +19,10 @@ const PALETTE_OPTIONS: Array<{ id: DGArtworkPaletteMode; label: string; swatch: 
 interface UploadExperienceProps {
   open: boolean;
   onClose: () => void;
+  onImageSelected?: (url: string) => void;
 }
 
-export function UploadExperience({ open, onClose }: UploadExperienceProps) {
+export function UploadExperience({ open, onClose, onImageSelected }: UploadExperienceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [artwork, setArtwork] = useState<DGArtworkResult | null>(null);
@@ -68,6 +69,7 @@ export function UploadExperience({ open, onClose }: UploadExperienceProps) {
     reader.onload = () => {
       const url = reader.result as string;
       setSourceUrl(url);
+      onImageSelected?.(url);
       setSplitPos(50);
       runPipeline(url, paletteMode, density);
     };
@@ -78,6 +80,7 @@ export function UploadExperience({ open, onClose }: UploadExperienceProps) {
   const handleTrySample = () => {
     const sampleUrl = createSampleHolidayImageDataUrl();
     setSourceUrl(sampleUrl);
+    onImageSelected?.(sampleUrl);
     setSplitPos(50);
     runPipeline(sampleUrl, paletteMode, density);
   };

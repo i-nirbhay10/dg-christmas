@@ -40,8 +40,8 @@ export const EXPERIENCE_CONFIG = {
   tagline: 'Christmas, Written in D & G.',
   defaultRecipientName: 'NIRBHAY VERMA',
   greetingTitle: 'MERRY CHRISTMAS',
-  greetingSubtitle: 'Wishing You a Magical Winter Christmas!',
-  greetingSignature: 'Made with Love & DG Frost Magic.',
+  greetingSubtitle: 'Wishing You a Magical Christmas!',
+  greetingSignature: 'Made with Love & DG Magic.',
   cameraFov: 44,
   baseCameraZ: 17.5,
 } as const;
