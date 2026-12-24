@@ -283,7 +283,7 @@ export function SceneManager({
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: quality.tier !== 'low',
+        antialias: !quality.isMobile && quality.tier !== 'low',
         alpha: false,
         powerPreference: 'high-performance',
       });
@@ -352,6 +352,11 @@ export function SceneManager({
 
     // 2) Core High-Res D/G Glyph Atlas (R: sharp core, G: frost halo, B: wide bloom)
     const atlas = createDGAtlasTexture();
+    if (quality.isMobile) {
+      atlas.texture.generateMipmaps = false;
+      atlas.texture.minFilter = THREE.LinearFilter;
+      atlas.texture.needsUpdate = true;
+    }
 
     // 3) Uninterrupted Multi-Layer Continuous Snowfall & Deep Starfield
     const snowfall = createSnowfall(quality.snowCount, quality.starCount, atlas.texture);
@@ -363,8 +368,8 @@ export function SceneManager({
     const mainEngine = createDGParticles({
       count: quality.mainParticleCount,
       atlasTexture: atlas.texture,
-      sizeScale: quality.tier === 'low' ? 1.15 : 1.0,
-      glowIntensity: 1.1,
+      sizeScale: quality.sizeScale,
+      glowIntensity: quality.isMobile ? 1.0 : 1.1,
       fogColor: DG_COLORS.deepGreen,
     });
     mainEngine.setReducedMotion(reducedMotion);
@@ -396,10 +401,12 @@ export function SceneManager({
     scene.add(waveEngine.mesh);
 
     // 6) Dedicated Articulated Rigged Actors & Finale Image Reconstruction
-    const reindeerScene = createReindeerScene(atlas.texture);
-    const santaScene = createSantaScene(atlas.texture);
+    const reindeerScene = createReindeerScene(atlas.texture, quality.isMobile);
+    const santaScene = createSantaScene(atlas.texture, quality.isMobile);
     const giftScene = createGiftScene(atlas.texture);
-    const finaleCols = quality.tier === 'high' ? 152 : quality.tier === 'medium' ? 116 : 82;
+    const finaleCols = quality.isMobile
+      ? quality.tier === 'low' ? 58 : 74
+      : quality.tier === 'high' ? 152 : 110;
     const finaleScene = createFinaleImageScene(atlas.texture, finaleCols);
     setFinaleImageRef.current = (url: string) => finaleScene.setImage(url);
     if (finaleImageUrl) finaleScene.setImage(finaleImageUrl);
@@ -513,17 +520,33 @@ export function SceneManager({
     };
     window.addEventListener('resize', handleResize);
 
-    // Master RAF loop with clamped delta-time for zero jitter / zero jump on resume
+    // Master RAF loop with clamped delta-time & adaptive mobile DPR governor
     let rafId = 0;
     const startPerf = performance.now();
     let prevPerf = startPerf;
     let greetingProgressOut = 0;
+    let smoothFpsDt = 1 / 60;
+    let activeDpr = quality.maxDpr;
+    let dprCheckTimer = 0;
 
     const renderLoop = (nowPerf: number) => {
       rafId = requestAnimationFrame(renderLoop);
-      const dt = Math.min(0.05, Math.max(0.001, (nowPerf - prevPerf) * 0.001));
+      const rawDt = (nowPerf - prevPerf) * 0.001;
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
       prevPerf = nowPerf;
       const elapsed = (nowPerf - startPerf) * 0.001;
+
+      // Adaptive DPR step-down if a phone thermal-throttles or dips below ~38 FPS
+      if (activeDpr > 1.0 && rawDt < 0.25) {
+        smoothFpsDt += (rawDt - smoothFpsDt) * 0.06;
+        dprCheckTimer += dt;
+        if (dprCheckTimer > 2.2 && smoothFpsDt > 0.026) {
+          dprCheckTimer = 0;
+          activeDpr = Math.max(1.0, +(activeDpr - 0.15).toFixed(2));
+          renderer.setPixelRatio(activeDpr);
+          snowfall.setPixelRatio(activeDpr);
+        }
+      }
 
       const aspect = Math.max(
         0.45,

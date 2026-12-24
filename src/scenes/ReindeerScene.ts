@@ -355,8 +355,10 @@ export interface ReindeerSceneHandle {
  * Scene 03 (8–13s): Moving DG Reindeer.
  * Dedicated real-time GPU particle layer driven by a procedural 4-beat gallop skeletal rig.
  */
-export function createReindeerScene(atlasTexture: THREE.Texture): ReindeerSceneHandle {
-  const rigData = buildReindeerRigParticles(3030, true);
+export function createReindeerScene(atlasTexture: THREE.Texture, isMobile = false): ReindeerSceneHandle {
+  const fullRigData = buildReindeerRigParticles(3030, true);
+  // Halve CPU transform & GPU buffer upload load on phones while staying crystal-sharp
+  const rigData = isMobile ? fullRigData.filter((_, idx) => idx % 2 === 0) : fullRigData;
   const count = rigData.length;
 
   const baseQuad = new THREE.PlaneGeometry(1, 1);
@@ -414,7 +416,7 @@ export function createReindeerScene(atlasTexture: THREE.Texture): ReindeerSceneH
       uSwirlAmp: { value: 0 },
       uAmbientAmp: { value: 0.02 },
       uGlobalAlpha: { value: 0 },
-      uSizeScale: { value: 1.05 },
+      uSizeScale: { value: isMobile ? 1.3 : 1.05 },
       uGlowIntensity: { value: 1.15 },
       uExplode: { value: 0 },
       uExplodeCenter: { value: new THREE.Vector3(0, 0, 0) },

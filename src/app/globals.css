@@ -159,6 +159,17 @@ input[type='range'].dg-range::-moz-range-thumb {
   border-radius: 9999px;
 }
 
+@media (max-width: 767px) {
+  .glass-panel {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .glass-pill {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

@@ -176,13 +176,14 @@ export interface SantaSceneHandle {
  * Smooth cubic Bezier swoop with two galloping D/G reindeer pulling Santa's ornate sleigh
  * connected by shimmering golden D/G catenary reins!
  */
-export function createSantaScene(atlasTexture: THREE.Texture): SantaSceneHandle {
-  const sleighParts = buildSantaAndSleigh();
+export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false): SantaSceneHandle {
+  const fullSleighParts = buildSantaAndSleigh();
+  const sleighParts = isMobile ? fullSleighParts.filter((_, idx) => idx % 2 === 0) : fullSleighParts;
   // Use lighter skeletal clones for the twin pulling reindeer
   const fullDeer = buildReindeerRigParticles(4141, false);
-  const deerSub = fullDeer.filter((_, idx) => idx % 3 === 0);
-  const reinCount = 96;
-  const trailCount = 380;
+  const deerSub = fullDeer.filter((_, idx) => idx % (isMobile ? 5 : 3) === 0);
+  const reinCount = isMobile ? 56 : 96;
+  const trailCount = isMobile ? 160 : 380;
 
   const totalCount = sleighParts.length + deerSub.length * 2 + reinCount + trailCount;
   const quad = new THREE.PlaneGeometry(1, 1);
@@ -307,7 +308,7 @@ export function createSantaScene(atlasTexture: THREE.Texture): SantaSceneHandle 
       uSwirlAmp: { value: 0 },
       uAmbientAmp: { value: 0.015 },
       uGlobalAlpha: { value: 0 },
-      uSizeScale: { value: 1.0 },
+      uSizeScale: { value: isMobile ? 1.24 : 1.0 },
       uGlowIntensity: { value: 1.15 },
       uExplode: { value: 0 },
       uExplodeCenter: { value: new THREE.Vector3() },

@@ -64,65 +64,89 @@ export const SCENES: readonly SceneDefinition[] = [
 
 export interface QualityProfile {
   tier: 'high' | 'medium' | 'low';
+  isMobile: boolean;
   mainParticleCount: number;
   waveParticleCount: number;
   snowCount: number;
   starCount: number;
   maxDpr: number;
   enableExtrudedHero: boolean;
+  sizeScale: number;
 }
 
 export function detectQualityProfile(reducedMotion: boolean): QualityProfile {
   if (typeof window === 'undefined') {
     return {
       tier: 'high',
+      isMobile: false,
       mainParticleCount: 12000,
       waveParticleCount: 6400,
       snowCount: 1200,
       starCount: 750,
       maxDpr: 2,
       enableExtrudedHero: true,
+      sizeScale: 1.0,
     };
   }
 
   const isMobile =
     window.innerWidth < 768 ||
-    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const cores = navigator.hardwareConcurrency || 4;
-  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 8;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 6;
   const dpr = window.devicePixelRatio || 1;
 
-  if (reducedMotion || (isMobile && (cores <= 4 || memory <= 3))) {
+  if (reducedMotion || (isMobile && (cores <= 4 || memory <= 4))) {
     return {
       tier: 'low',
-      mainParticleCount: 5400,
-      waveParticleCount: 2800,
-      snowCount: 500,
-      starCount: 380,
-      maxDpr: Math.min(dpr, 1.35),
+      isMobile,
+      mainParticleCount: isMobile ? 2800 : 4800,
+      waveParticleCount: isMobile ? 1200 : 2400,
+      snowCount: isMobile ? 200 : 380,
+      starCount: isMobile ? 180 : 340,
+      maxDpr: 1.0,
       enableExtrudedHero: false,
+      sizeScale: isMobile ? 1.48 : 1.2,
     };
   }
 
-  if (isMobile || cores <= 4 || memory <= 4) {
+  if (isMobile) {
     return {
       tier: 'medium',
+      isMobile: true,
+      mainParticleCount: 4400,
+      waveParticleCount: 1900,
+      snowCount: 340,
+      starCount: 280,
+      maxDpr: Math.min(dpr, 1.25),
+      enableExtrudedHero: false,
+      sizeScale: 1.32,
+    };
+  }
+
+  if (cores <= 4 || memory <= 4) {
+    return {
+      tier: 'medium',
+      isMobile: false,
       mainParticleCount: 8400,
       waveParticleCount: 4400,
       snowCount: 860,
       starCount: 560,
-      maxDpr: Math.min(dpr, 1.65),
+      maxDpr: Math.min(dpr, 1.5),
       enableExtrudedHero: true,
+      sizeScale: 1.05,
     };
   }
 
   return {
     tier: 'high',
+    isMobile: false,
     mainParticleCount: 13200,
     waveParticleCount: 7200,
     snowCount: 1400,
     starCount: 920,
     maxDpr: Math.min(dpr, 2),
     enableExtrudedHero: true,
+    sizeScale: 1.0,
   };
 }
