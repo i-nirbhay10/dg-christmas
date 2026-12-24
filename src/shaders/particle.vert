@@ -119,7 +119,8 @@ void main() {
   float tw = sin(uTime * (1.8 + aSeed.z * 3.4) + ph * 3.1);
   float twinkle = 0.72 + 0.28 * tw;
   if (aSeed.w > 0.8 && aSeed.w < 1.5) {
-    twinkle = 0.52 + 0.68 * pow(max(0.0, sin(uTime * (2.6 + aSeed.z * 2.5) + ph * 7.0)), 2.0);
+    float twL = max(0.0, sin(uTime * (2.6 + aSeed.z * 2.5) + ph * 7.0));
+    twinkle = 0.52 + 0.68 * (twL * twL);
   } else if (aSeed.w >= 1.5 && aSeed.w < 2.5) {
     twinkle = 0.85 + 0.55 * sin(uTime * 4.2 + ph * 5.0);
   }

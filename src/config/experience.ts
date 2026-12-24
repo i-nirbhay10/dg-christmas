@@ -3,7 +3,6 @@ export type StoryChapterId =
   | 'tree'
   | 'reindeer'
   | 'santa'
-  | 'waves'
   | 'greeting';
 
 export interface SceneDefinition {
@@ -54,19 +53,17 @@ export const EXPERIENCE_CONFIG = {
 } as const;
 
 export const SCENES: readonly SceneDefinition[] = [
-  { id: 'opening', index: 1, label: 'Chapter I', shortTitle: 'Frost Awakening' },
-  { id: 'tree', index: 2, label: 'Chapter II', shortTitle: 'Frosted DG Pine Forest' },
-  { id: 'reindeer', index: 3, label: 'Chapter III', shortTitle: 'Glacial DG Reindeer' },
-  { id: 'santa', index: 4, label: 'Chapter IV', shortTitle: "Santa's Arctic Flight" },
-  { id: 'waves', index: 5, label: 'Chapter V', shortTitle: 'Frozen DG Aurora Waves' },
-  { id: 'greeting', index: 6, label: 'Chapter VI', shortTitle: 'Winter Greeting' },
+  { id: 'greeting', index: 1, label: 'Chapter I', shortTitle: 'Winter Greeting' },
+  { id: 'opening', index: 2, label: 'Chapter II', shortTitle: 'Frost Awakening' },
+  { id: 'tree', index: 3, label: 'Chapter III', shortTitle: 'Frosted DG Pine Forest' },
+  { id: 'reindeer', index: 4, label: 'Chapter IV', shortTitle: 'Glacial DG Reindeer' },
+  { id: 'santa', index: 5, label: 'Chapter V', shortTitle: "Santa's Arctic Flight" },
 ] as const;
 
 export interface QualityProfile {
   tier: 'high' | 'medium' | 'low';
   isMobile: boolean;
   mainParticleCount: number;
-  waveParticleCount: number;
   snowCount: number;
   starCount: number;
   maxDpr: number;
@@ -74,18 +71,23 @@ export interface QualityProfile {
   sizeScale: number;
 }
 
-export function detectQualityProfile(reducedMotion: boolean): QualityProfile {
+export interface GpuHint {
+  renderer?: string;
+  isSoftware?: boolean;
+  isWeakGpu?: boolean;
+}
+
+export function detectQualityProfile(reducedMotion: boolean, gpuHint?: GpuHint): QualityProfile {
   if (typeof window === 'undefined') {
     return {
       tier: 'high',
       isMobile: false,
-      mainParticleCount: 12000,
-      waveParticleCount: 6400,
-      snowCount: 1200,
-      starCount: 750,
-      maxDpr: 2,
+      mainParticleCount: 9000,
+      snowCount: 800,
+      starCount: 600,
+      maxDpr: 1.5,
       enableExtrudedHero: true,
-      sizeScale: 1.0,
+      sizeScale: 1.12,
     };
   }
 
@@ -95,18 +97,19 @@ export function detectQualityProfile(reducedMotion: boolean): QualityProfile {
   const cores = navigator.hardwareConcurrency || 4;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 6;
   const dpr = window.devicePixelRatio || 1;
+  const isSoftware = gpuHint?.isSoftware ?? false;
+  const isWeakGpu = gpuHint?.isWeakGpu ?? false;
 
-  if (reducedMotion || (isMobile && (cores <= 4 || memory <= 4))) {
+  if (isSoftware || reducedMotion || (isMobile && (cores <= 4 || memory <= 4))) {
     return {
       tier: 'low',
       isMobile,
-      mainParticleCount: isMobile ? 2800 : 4800,
-      waveParticleCount: isMobile ? 1200 : 2400,
-      snowCount: isMobile ? 200 : 380,
-      starCount: isMobile ? 180 : 340,
-      maxDpr: 1.0,
+      mainParticleCount: isSoftware ? 1800 : isMobile ? 2000 : 2800,
+      snowCount: isSoftware ? 100 : isMobile ? 120 : 180,
+      starCount: isSoftware ? 100 : isMobile ? 120 : 180,
+      maxDpr: isSoftware ? 0.85 : isMobile ? 0.9 : 1.0,
       enableExtrudedHero: false,
-      sizeScale: isMobile ? 1.48 : 1.2,
+      sizeScale: isMobile || isSoftware ? 1.28 : 1.18,
     };
   }
 
@@ -114,13 +117,26 @@ export function detectQualityProfile(reducedMotion: boolean): QualityProfile {
     return {
       tier: 'medium',
       isMobile: true,
-      mainParticleCount: 4400,
-      waveParticleCount: 1900,
-      snowCount: 340,
-      starCount: 280,
-      maxDpr: Math.min(dpr, 1.25),
+      mainParticleCount: 2800,
+      snowCount: 180,
+      starCount: 180,
+      maxDpr: Math.min(dpr, 1.0),
       enableExtrudedHero: false,
-      sizeScale: 1.32,
+      sizeScale: 1.24,
+    };
+  }
+
+  // Integrated / legacy desktop GPUs (e.g. Intel HD Graphics 4600, UHD, low-VRAM laptops)
+  if (isWeakGpu) {
+    return {
+      tier: 'medium',
+      isMobile: false,
+      mainParticleCount: 3600,
+      snowCount: 260,
+      starCount: 220,
+      maxDpr: 1.0,
+      enableExtrudedHero: false,
+      sizeScale: 1.18,
     };
   }
 
@@ -128,24 +144,22 @@ export function detectQualityProfile(reducedMotion: boolean): QualityProfile {
     return {
       tier: 'medium',
       isMobile: false,
-      mainParticleCount: 8400,
-      waveParticleCount: 4400,
-      snowCount: 860,
-      starCount: 560,
-      maxDpr: Math.min(dpr, 1.5),
-      enableExtrudedHero: true,
-      sizeScale: 1.05,
+      mainParticleCount: 5400,
+      snowCount: 440,
+      starCount: 360,
+      maxDpr: Math.min(dpr, 1.25),
+      enableExtrudedHero: false,
+      sizeScale: 1.1,
     };
   }
 
   return {
     tier: 'high',
     isMobile: false,
-    mainParticleCount: 13200,
-    waveParticleCount: 7200,
-    snowCount: 1400,
-    starCount: 920,
-    maxDpr: Math.min(dpr, 2),
+    mainParticleCount: 9000,
+    snowCount: 800,
+    starCount: 600,
+    maxDpr: Math.min(dpr, 1.5),
     enableExtrudedHero: true,
     sizeScale: 1.0,
   };

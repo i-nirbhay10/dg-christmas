@@ -41,14 +41,14 @@ interface GiftParticleUnit {
   seed: number;
 }
 
-// Gift tosses expressed as natural normalized progress fractions (0..1) along Santa's Bezier flight
+// Gift tosses anchored strictly to Santa's waving hand on the exact cubic Bezier flightCurve
 export const GIFT_TRAJECTORIES: GiftTrajectory[] = [
   {
     tossTime: 0.24,
     duration: 0.24,
-    startPos: new THREE.Vector3(-6.4, 2.35, 0.1),
-    peakOffset: new THREE.Vector3(0.55, 1.35, 0.3),
-    landPos: new THREE.Vector3(-3.8, -2.55, 0.55),
+    startPos: new THREE.Vector3(-7.11, 3.22, 0.11),
+    peakOffset: new THREE.Vector3(0.55, 1.15, 0.3),
+    landPos: new THREE.Vector3(-4.1, -2.55, 0.55),
     colorHex: '#FF384C', // ruby red box + gold ribbon
     ribbonHex: '#FFE478',
     seed: 1,
@@ -56,9 +56,9 @@ export const GIFT_TRAJECTORIES: GiftTrajectory[] = [
   {
     tossTime: 0.44,
     duration: 0.24,
-    startPos: new THREE.Vector3(-1.4, 2.65, 0.1),
-    peakOffset: new THREE.Vector3(0.45, 1.25, -0.15),
-    landPos: new THREE.Vector3(0.4, -2.35, 0.45),
+    startPos: new THREE.Vector3(-2.36, 3.53, 0.11),
+    peakOffset: new THREE.Vector3(0.45, 1.05, -0.15),
+    landPos: new THREE.Vector3(0.2, -2.35, 0.45),
     colorHex: '#1FD170', // emerald green box + gold ribbon
     ribbonHex: '#FFE478',
     seed: 2,
@@ -66,9 +66,9 @@ export const GIFT_TRAJECTORIES: GiftTrajectory[] = [
   {
     tossTime: 0.62,
     duration: 0.22,
-    startPos: new THREE.Vector3(3.1, 2.55, 0.05),
-    peakOffset: new THREE.Vector3(0.4, 1.15, 0.25),
-    landPos: new THREE.Vector3(4.55, -2.4, 0.5),
+    startPos: new THREE.Vector3(1.84, 3.63, 0.14),
+    peakOffset: new THREE.Vector3(0.4, 0.95, 0.25),
+    landPos: new THREE.Vector3(4.25, -2.4, 0.5),
     colorHex: '#F2C144', // gleaming gold box + crimson ribbon
     ribbonHex: '#FF3B4E',
     seed: 3,
@@ -120,7 +120,7 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
             r: rgb[0],
             g: rgb[1],
             b: rgb[2],
-            scale: isRibbon ? 0.165 : 0.145,
+            scale: isRibbon ? 0.13 : 0.112,
             glyph: (u + v + face) % 2 === 0 ? 0 : 1,
             seed: rng(),
           });
@@ -146,7 +146,7 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
         r: ribCol[0],
         g: ribCol[1],
         b: ribCol[2],
-        scale: 0.16,
+        scale: 0.125,
         glyph: b % 4 === 0 ? 7 : b % 2 === 0 ? 0 : 1,
         seed: rng(),
       });
@@ -233,17 +233,20 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
   const group = new THREE.Group();
   group.add(mesh);
 
-  const rotMat = new THREE.Euler();
-  const tmpVec = new THREE.Vector3();
   const explodedFlags = new Set<number>();
   const giftPositions = GIFT_TRAJECTORIES.map(() => new THREE.Vector3());
+  // Precomputed 3x3 rotation matrices (1 per gift instead of 744 Euler transforms/frame)
   const stateBuffer = GIFT_TRAJECTORIES.map((_, idx) => ({
     active: false,
     progress: 0,
     exploding: false,
     explodeProgress: 0,
     pos: giftPositions[idx],
+    m00: 1, m01: 0, m02: 0,
+    m10: 0, m11: 1, m12: 0,
+    m20: 0, m21: 0, m22: 1,
   }));
+  let hadActiveLastFrame = false;
 
   return {
     group,
@@ -255,6 +258,9 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
       if (!group.visible) return;
 
       const tNorm = Math.max(0, Math.min(1, progress));
+      let anyActive = false;
+      const spinRate = reducedMotion ? 0.5 : 2.1;
+
       for (let idx = 0; idx < GIFT_TRAJECTORIES.length; idx++) {
         const g = GIFT_TRAJECTORIES[idx];
         const sb = stateBuffer[idx];
@@ -272,38 +278,63 @@ export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
         sb.progress = st.progress;
         sb.exploding = exploding;
         sb.explodeProgress = customExplodeT;
-      }
-
-      for (let i = 0; i < count; i++) {
-        const u = units[i];
-        const st = stateBuffer[u.giftIndex];
-        if (!st.active) {
-          metaArr[i * 4 + 2] = 0;
-          continue;
-        }
-
-        if (!st.exploding) {
-          const spin = globalTime * (reducedMotion ? 0.5 : 2.1) + u.giftIndex * 1.1;
-          rotMat.set(spin * 0.72, spin, spin * 0.42);
-          tmpVec.set(u.lx, u.ly, u.lz).applyEuler(rotMat);
-          posArr[i * 3] = st.pos.x + tmpVec.x;
-          posArr[i * 3 + 1] = st.pos.y + tmpVec.y;
-          posArr[i * 3 + 2] = st.pos.z + tmpVec.z;
-          metaArr[i * 4] = u.scale * (0.85 + Math.min(0.24, st.progress * 0.24));
-          metaArr[i * 4 + 2] = 0.96 * Math.min(1, st.progress * 5.0);
-        } else {
-          const e = st.explodeProgress;
-          const easeOut = 1 - Math.pow(1 - e, 3);
-          posArr[i * 3] = st.pos.x + u.lx + u.dx * easeOut * (reducedMotion ? 0.45 : 1.0);
-          posArr[i * 3 + 1] = st.pos.y + u.ly + (u.dy * easeOut - 1.9 * e * e) * (reducedMotion ? 0.45 : 1.0);
-          posArr[i * 3 + 2] = st.pos.z + u.lz + u.dz * easeOut * (reducedMotion ? 0.45 : 1.0);
-          metaArr[i * 4] = u.scale * (1.28 - e * 0.52);
-          metaArr[i * 4 + 2] = Math.max(0, Math.pow(1 - e, 1.35) * 1.05);
+        if (sb.active) {
+          anyActive = true;
+          if (!exploding) {
+            const spin = globalTime * spinRate + idx * 1.1;
+            const ax = spin * 0.72;
+            const ay = spin;
+            const az = spin * 0.42;
+            const cx = Math.cos(ax), sx = Math.sin(ax);
+            const cy = Math.cos(ay), sy = Math.sin(ay);
+            const cz = Math.cos(az), sz = Math.sin(az);
+            // XYZ intrinsic Euler rotation matrix computed once per gift
+            sb.m00 = cy * cz;
+            sb.m01 = -cy * sz;
+            sb.m02 = sy;
+            sb.m10 = cz * sx * sy + cx * sz;
+            sb.m11 = cx * cz - sx * sy * sz;
+            sb.m12 = -cy * sx;
+            sb.m20 = -cx * cz * sy + sx * sz;
+            sb.m21 = cz * sx + cx * sy * sz;
+            sb.m22 = cx * cy;
+          }
         }
       }
 
-      posAttr.needsUpdate = true;
-      metaAttr.needsUpdate = true;
+      if (anyActive || hadActiveLastFrame) {
+        const expMul = reducedMotion ? 0.45 : 1.0;
+        for (let i = 0; i < count; i++) {
+          const u = units[i];
+          const st = stateBuffer[u.giftIndex];
+          if (!st.active) {
+            metaArr[i * 4 + 2] = 0;
+            continue;
+          }
+
+          if (!st.exploding) {
+            posArr[i * 3] = st.pos.x + st.m00 * u.lx + st.m01 * u.ly + st.m02 * u.lz;
+            posArr[i * 3 + 1] = st.pos.y + st.m10 * u.lx + st.m11 * u.ly + st.m12 * u.lz;
+            posArr[i * 3 + 2] = st.pos.z + st.m20 * u.lx + st.m21 * u.ly + st.m22 * u.lz;
+            metaArr[i * 4] = u.scale * (0.85 + Math.min(0.24, st.progress * 0.24));
+            metaArr[i * 4 + 2] = 0.96 * Math.min(1, st.progress * 5.0);
+          } else {
+            const e = st.explodeProgress;
+            const inv = 1 - e;
+            const easeOut = 1 - inv * inv * inv;
+            posArr[i * 3] = st.pos.x + u.lx + u.dx * easeOut * expMul;
+            posArr[i * 3 + 1] = st.pos.y + u.ly + (u.dy * easeOut - 1.9 * e * e) * expMul;
+            posArr[i * 3 + 2] = st.pos.z + u.lz + u.dz * easeOut * expMul;
+            metaArr[i * 4] = u.scale * (1.28 - e * 0.52);
+            metaArr[i * 4 + 2] = Math.max(0, Math.pow(inv, 1.35) * 1.05);
+          }
+        }
+        posAttr.needsUpdate = true;
+        metaAttr.needsUpdate = true;
+      }
+      hadActiveLastFrame = anyActive;
+      mesh.visible = anyActive;
+
       mat.uniforms.uTime.value = globalTime;
       mat.uniforms.uGlobalAlpha.value = visibility;
       mat.uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;

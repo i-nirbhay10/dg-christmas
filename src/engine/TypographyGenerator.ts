@@ -6,7 +6,6 @@ import {
 
 export const ATLAS_GRID_COLS = 4;
 export const ATLAS_GRID_ROWS = 2;
-const CELL_SIZE = 256;
 
 export interface DGAtlasHandle {
   texture: THREE.DataTexture | THREE.CanvasTexture;
@@ -91,9 +90,9 @@ function drawGlyphOntoCell(
   ctx.restore();
 }
 
-function buildAtlasCanvas(fontFamily: string): HTMLCanvasElement {
-  const width = ATLAS_GRID_COLS * CELL_SIZE;
-  const height = ATLAS_GRID_ROWS * CELL_SIZE;
+function buildAtlasCanvas(fontFamily: string, cellSize: number, target?: HTMLCanvasElement): HTMLCanvasElement {
+  const width = ATLAS_GRID_COLS * cellSize;
+  const height = ATLAS_GRID_ROWS * cellSize;
 
   const coreCanvas = document.createElement('canvas');
   coreCanvas.width = width;
@@ -110,34 +109,36 @@ function buildAtlasCanvas(fontFamily: string): HTMLCanvasElement {
   wideCanvas.height = height;
   const wideCtx = wideCanvas.getContext('2d', { willReadFrequently: true })!;
 
+  const midBlur = Math.max(6, Math.round(cellSize * 0.055));
+  const wideBlur = Math.max(14, Math.round(cellSize * 0.132));
+
   for (let i = 0; i < ATLAS_GRID_COLS * ATLAS_GRID_ROWS; i++) {
     const col = i % ATLAS_GRID_COLS;
     const row = Math.floor(i / ATLAS_GRID_COLS);
-    const cx = col * CELL_SIZE + CELL_SIZE * 0.5;
-    const cy = row * CELL_SIZE + CELL_SIZE * 0.5;
+    const cx = col * cellSize + cellSize * 0.5;
+    const cy = row * cellSize + cellSize * 0.5;
 
     // R channel: ultra-sharp core letter stroke
-    drawGlyphOntoCell(coreCtx, i, cx, cy, CELL_SIZE, fontFamily);
+    drawGlyphOntoCell(coreCtx, i, cx, cy, cellSize, fontFamily);
 
     // G channel: tight smooth glow halo (works universally via shadowBlur)
     midCtx.save();
     midCtx.shadowColor = '#FFFFFF';
-    midCtx.shadowBlur = 14;
-    drawGlyphOntoCell(midCtx, i, cx, cy, CELL_SIZE, fontFamily);
-    drawGlyphOntoCell(midCtx, i, cx, cy, CELL_SIZE, fontFamily);
+    midCtx.shadowBlur = midBlur;
+    drawGlyphOntoCell(midCtx, i, cx, cy, cellSize, fontFamily);
+    drawGlyphOntoCell(midCtx, i, cx, cy, cellSize, fontFamily);
     midCtx.restore();
 
     // B channel: wide atmospheric bloom aura
     wideCtx.save();
     wideCtx.shadowColor = '#FFFFFF';
-    wideCtx.shadowBlur = 34;
-    drawGlyphOntoCell(wideCtx, i, cx, cy, CELL_SIZE, fontFamily);
-    drawGlyphOntoCell(wideCtx, i, cx, cy, CELL_SIZE, fontFamily);
-    drawGlyphOntoCell(wideCtx, i, cx, cy, CELL_SIZE, fontFamily);
+    wideCtx.shadowBlur = wideBlur;
+    drawGlyphOntoCell(wideCtx, i, cx, cy, cellSize, fontFamily);
+    drawGlyphOntoCell(wideCtx, i, cx, cy, cellSize, fontFamily);
     wideCtx.restore();
   }
 
-  const outCanvas = document.createElement('canvas');
+  const outCanvas = target ?? document.createElement('canvas');
   outCanvas.width = width;
   outCanvas.height = height;
   const outCtx = outCanvas.getContext('2d')!;
@@ -156,6 +157,11 @@ function buildAtlasCanvas(fontFamily: string): HTMLCanvasElement {
   }
 
   outCtx.putImageData(outImg, 0, 0);
+
+  // Release temporary scratch canvases immediately
+  coreCanvas.width = 0; coreCanvas.height = 0;
+  midCanvas.width = 0; midCanvas.height = 0;
+  wideCanvas.width = 0; wideCanvas.height = 0;
   return outCanvas;
 }
 
@@ -165,13 +171,18 @@ function buildAtlasCanvas(fontFamily: string): HTMLCanvasElement {
  * - G: medium inner bloom halo
  * - B: wide atmospheric glow
  */
-export function createDGAtlasTexture(): DGAtlasHandle {
+export function createDGAtlasTexture(isMobile = false): DGAtlasHandle {
   const fontPrimary = '"Cinzel", Georgia, "Times New Roman", serif';
-  const canvas = buildAtlasCanvas(fontPrimary);
+  const cellSize = isMobile ? 128 : 192;
+  const cinzelLoadedOnInit =
+    typeof document !== 'undefined' && document.fonts
+      ? document.fonts.check('700 64px "Cinzel"')
+      : true;
+  const canvas = buildAtlasCanvas(fontPrimary, cellSize);
   const texture = new THREE.CanvasTexture(canvas);
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.minFilter = isMobile ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  texture.generateMipmaps = true;
+  texture.generateMipmaps = !isMobile;
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.needsUpdate = true;
@@ -180,17 +191,19 @@ export function createDGAtlasTexture(): DGAtlasHandle {
 
   const refreshFont = () => {
     if (disposed || typeof document === 'undefined') return;
-    const rebuilt = buildAtlasCanvas(fontPrimary);
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(rebuilt, 0, 0);
-      texture.needsUpdate = true;
-    }
+    buildAtlasCanvas(fontPrimary, cellSize, canvas);
+    texture.needsUpdate = true;
   };
 
-  if (typeof document !== 'undefined' && document.fonts) {
-    document.fonts.ready.then(refreshFont).catch(() => {});
+  // Only rebuild once fonts load if Cinzel wasn't already ready on init (avoids mid-animation hitch!)
+  if (!cinzelLoadedOnInit && typeof document !== 'undefined' && document.fonts) {
+    document.fonts.ready
+      .then(() => {
+        if (!disposed && document.fonts.check('700 64px "Cinzel"')) {
+          refreshFont();
+        }
+      })
+      .catch(() => {});
   }
 
   return {
@@ -198,6 +211,8 @@ export function createDGAtlasTexture(): DGAtlasHandle {
     refreshFont,
     dispose: () => {
       disposed = true;
+      canvas.width = 0;
+      canvas.height = 0;
       texture.dispose();
     },
   };

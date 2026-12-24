@@ -10,7 +10,7 @@ attribute vec3 aColor;
 
 uniform float uTime;
 uniform float uOpacity;
-uniform float uWind;
+uniform float uWindOffset;
 uniform float uReducedMotion;
 uniform vec2 uParallax;
 
@@ -29,7 +29,8 @@ void main() {
   p.y = 10.0 - fall;
 
   float sway = sin(t * (0.48 + aParams.y * 0.22) + aParams.z * 25.0) * 1.15;
-  float driftX = mod(aBase.x + sway + t * uWind + 20.0, 40.0) - 20.0;
+  // Integrated uWindOffset guarantees C1-continuous drift (never teleports when wind changes!)
+  float driftX = mod(aBase.x + sway + uWindOffset * m + 20.0, 40.0) - 20.0;
   p.x = driftX;
   p.z += cos(t * 0.38 + aParams.z * 19.0) * 0.7;
   p.xy += uParallax * clamp((p.z + 10.0) / 18.0, 0.0, 1.0) * 0.35 * m;
@@ -87,7 +88,7 @@ const BOKEH_SNOW_VERT = /* glsl */ `
 attribute vec4 aFall; // x: size, y: fallSpeed, z: phase, w: swayAmp
 
 uniform float uTime;
-uniform float uWind;
+uniform float uWindOffset;
 uniform float uPixelRatio;
 uniform float uReducedMotion;
 uniform vec2 uParallax;
@@ -102,7 +103,7 @@ void main() {
   vec3 p = position;
   float spanY = 26.0;
   p.y = 13.0 - mod(t * aFall.y + aFall.z * spanY, spanY);
-  p.x = mod(position.x + sin(t * (0.35 + aFall.y * 0.18) + aFall.z * 21.0) * aFall.w + t * uWind + 26.0, 52.0) - 26.0;
+  p.x = mod(position.x + sin(t * (0.35 + aFall.y * 0.18) + aFall.z * 21.0) * aFall.w + uWindOffset * m + 26.0, 52.0) - 26.0;
   p.xy += uParallax * 0.16 * m;
 
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -114,7 +115,7 @@ void main() {
   vAlpha = edgeY * shimmer * (1.0 - smoothstep(28.0, 48.0, depth));
   vTint = fract(aFall.z * 7.13);
 
-  gl_PointSize = clamp(aFall.x * uPixelRatio * (22.0 / depth), 1.5, 22.0);
+  gl_PointSize = clamp(aFall.x * uPixelRatio * (22.0 / depth), 1.5, 16.0);
 }
 `;
 
@@ -129,7 +130,8 @@ void main() {
   if (d > 1.0) discard;
 
   // Soft crystalline snow bokeh with delicate icy core glint
-  float soft = pow(1.0 - d, 2.0);
+  float invD = 1.0 - d;
+  float soft = invD * invD;
   float core = exp(-d * d * 10.0) * 0.65;
   float crossRay = (exp(-abs(uv.x) * 14.0) * exp(-abs(uv.y) * 4.5) + exp(-abs(uv.y) * 14.0) * exp(-abs(uv.x) * 4.5)) * 0.22;
   float alpha = (soft * 0.72 + core + crossRay * step(0.65, vTint)) * vAlpha * uOpacity;
@@ -146,7 +148,7 @@ export interface SnowfallHandle {
   farSnowMesh: THREE.Points;
   snowMesh: THREE.Mesh;
   starsMesh: THREE.Points;
-  update: (time: number, snowOpacity: number, wind: number, starsOpacity: number) => void;
+  update: (time: number, snowOpacity: number, windOffset: number, starsOpacity: number) => void;
   setParallax: (x: number, y: number) => void;
   setPixelRatio: (dpr: number) => void;
   setReducedMotion: (reduced: boolean) => void;
@@ -167,8 +169,8 @@ export function createSnowfall(
   const rng = createSeededRandom(1225);
   const initialDpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, 2);
 
-  // Layer 1: Continuous soft background bokeh snowfall (always running softly behind every scene)
-  const farCount = Math.max(420, Math.floor(snowCount * 1.15));
+  // Layer 1: Continuous soft background bokeh snowfall (strictly device-aware count!)
+  const farCount = Math.max(180, Math.floor(snowCount * 0.92));
   const farGeo = new THREE.BufferGeometry();
   const farPos = new Float32Array(farCount * 3);
   const farFall = new Float32Array(farCount * 4);
@@ -192,7 +194,7 @@ export function createSnowfall(
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 0.58 },
-      uWind: { value: 0.25 },
+      uWindOffset: { value: 0 },
       uPixelRatio: { value: initialDpr },
       uReducedMotion: { value: 0 },
       uParallax: { value: new THREE.Vector2(0, 0) },
@@ -255,7 +257,7 @@ export function createSnowfall(
       uAtlasGrid: { value: new THREE.Vector2(ATLAS_GRID_COLS, ATLAS_GRID_ROWS) },
       uTime: { value: 0 },
       uOpacity: { value: 0.72 },
-      uWind: { value: 0.25 },
+      uWindOffset: { value: 0 },
       uReducedMotion: { value: 0 },
       uParallax: { value: new THREE.Vector2(0, 0) },
     },
@@ -302,7 +304,8 @@ export function createSnowfall(
       void main() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        vTwinkle = 0.35 + 0.65 * pow(max(0.0, sin(uTime * (0.9 + fract(aPhase) * 2.2) + aPhase)), 2.0);
+        float sTw = max(0.0, sin(uTime * (0.9 + fract(aPhase) * 2.2) + aPhase));
+        vTwinkle = 0.35 + 0.65 * (sTw * sTw);
         vTint = fract(aPhase * 3.17);
         gl_PointSize = clamp(aSize * uPixelRatio * (0.85 + vTwinkle * 0.45), 1.0, 18.0);
       }
@@ -332,17 +335,28 @@ export function createSnowfall(
     farSnowMesh,
     snowMesh,
     starsMesh,
-    update: (time, snowOpacity, wind, starsOpacity) => {
-      farMat.uniforms.uTime.value = time;
-      farMat.uniforms.uOpacity.value = Math.min(0.68, snowOpacity * 0.82);
-      farMat.uniforms.uWind.value = wind * 0.72;
+    update: (time, snowOpacity, windOffset, starsOpacity) => {
+      const clampedSnow = Math.max(0, Math.min(1, snowOpacity));
+      const clampedStars = Math.max(0, Math.min(1, starsOpacity));
 
-      snowMat.uniforms.uTime.value = time;
-      snowMat.uniforms.uOpacity.value = snowOpacity;
-      snowMat.uniforms.uWind.value = wind;
+      farSnowMesh.visible = clampedSnow > 0.004;
+      snowMesh.visible = clampedSnow > 0.004;
+      starsMesh.visible = clampedStars > 0.004;
 
-      starMat.uniforms.uTime.value = time;
-      starMat.uniforms.uOpacity.value = starsOpacity;
+      if (farSnowMesh.visible) {
+        farMat.uniforms.uTime.value = time;
+        farMat.uniforms.uOpacity.value = Math.min(0.68, clampedSnow * 0.8);
+        farMat.uniforms.uWindOffset.value = windOffset * 0.72;
+      }
+      if (snowMesh.visible) {
+        snowMat.uniforms.uTime.value = time;
+        snowMat.uniforms.uOpacity.value = clampedSnow;
+        snowMat.uniforms.uWindOffset.value = windOffset;
+      }
+      if (starsMesh.visible) {
+        starMat.uniforms.uTime.value = time;
+        starMat.uniforms.uOpacity.value = clampedStars;
+      }
     },
     setParallax: (x, y) => {
       farMat.uniforms.uParallax.value.set(x, y);

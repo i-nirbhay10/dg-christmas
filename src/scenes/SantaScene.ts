@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { DG_COLORS } from '@/config/experience';
 import {
-  evaluateCubicBezier,
   evaluateReindeerGallop,
 } from '@/engine/ParticlePhysics';
-import { buildReindeerRigParticles, transformRigParticle } from './ReindeerScene';
+import {
+  buildReindeerRigParticles,
+  createRigTrigTable,
+  precomputeRigTrig,
+  writeTransformedRigParticle,
+} from './ReindeerScene';
 import { ATLAS_GRID_COLS, ATLAS_GRID_ROWS } from '@/engine/TypographyGenerator';
 import { createSeededRandom, hexToRgb, lerpRgb } from '@/utils/particleSampler';
 import particleVert from '@/shaders/particle.vert';
@@ -22,6 +26,7 @@ interface StaticPart {
   glyph: number;
   role: number;
   seed: number;
+  isFill?: boolean;
 }
 
 function buildSantaAndSleigh(): StaticPart[] {
@@ -44,7 +49,8 @@ function buildSantaAndSleigh(): StaticPart[] {
     scale = 0.145,
     opacity = 0.95,
     role = 0,
-    glyph?: number
+    glyph?: number,
+    isFill = false
   ) => {
     out.push({
       x,
@@ -58,16 +64,17 @@ function buildSantaAndSleigh(): StaticPart[] {
       glyph: glyph ?? (rng() < 0.5 ? 0 : 1),
       role,
       seed: rng(),
+      isFill,
     });
   };
 
-  // === SLEIGH RUNNERS (iconic curled golden sleigh blade!) ===
+  // === SLEIGH RUNNERS (iconic curled golden sleigh blade — seamlessly connected at t = 0.78!) ===
   for (let i = 0; i < 150; i++) {
     const t = i / 149;
-    let x = -2.2 + t * 3.7;
+    let x = -2.2 + t * 4.04;
     let y = -0.95;
     if (t > 0.78) {
-      // Ornate upward spiral curl at front of runner
+      // Ornate upward spiral curl meeting straight blade cleanly at (0.95, -0.94)
       const u = (t - 0.78) / 0.22;
       const a = -Math.PI * 0.5 + u * Math.PI * 1.45;
       x = 0.95 + Math.cos(a) * 0.52;
@@ -76,89 +83,119 @@ function buildSantaAndSleigh(): StaticPart[] {
       y = -0.95 + Math.pow((0.1 - t) * 10, 1.8) * 0.22;
     }
     pushPt(x, y, 0.42, lerpRgb(gold, goldBright, 0.5 + rng() * 0.5), 0.145, 0.98, 1);
-    pushPt(x, y, -0.42, gold, 0.135, 0.85, 1);
+    pushPt(x, y, -0.42, gold, 0.135, 0.85, 1, undefined, true);
   }
   // Runner vertical struts
   for (const sx of [-1.45, -0.45, 0.55]) {
     for (let i = 0; i < 16; i++) {
       const y = -0.95 + (i / 15) * 0.56;
       pushPt(sx, y, 0.38, goldBright, 0.125, 0.92, 1);
-      pushPt(sx, y, -0.38, gold, 0.115, 0.75, 0);
+      pushPt(sx, y, -0.38, gold, 0.115, 0.75, 0, undefined, true);
     }
   }
 
-  // === SLEIGH BODY (scalloped crimson velvet hull + golden trim rail!) ===
-  for (let i = 0; i < 420; i++) {
-    const t = rng();
-    const x = -2.05 + t * 2.85;
-    const topCurve = 0.28 + Math.sin(t * Math.PI * 1.4 + 0.4) * 0.22 + (t < 0.24 ? 0.58 * (1 - t / 0.24) : 0);
-    const botCurve = -0.48 + (t > 0.72 ? Math.pow((t - 0.72) / 0.28, 1.7) * 0.72 : 0);
-    const v = rng();
+  // === SLEIGH BODY (crisp deterministic golden trim outline + even Fibonacci crimson velvet fill!) ===
+  const hullOutline = 156;
+  for (let i = 0; i < hullOutline; i++) {
+    const u = i / (hullOutline - 1);
+    let x = 0;
+    let y = 0;
+    if (u < 0.42) {
+      const t = u / 0.42;
+      x = -2.05 + t * 2.85;
+      y = 0.28 + Math.sin(t * Math.PI * 1.4 + 0.4) * 0.22 + (t < 0.24 ? 0.58 * (1 - t / 0.24) : 0);
+    } else if (u < 0.84) {
+      const t = (u - 0.42) / 0.42;
+      x = -2.05 + t * 2.85;
+      y = -0.48 + (t > 0.72 ? Math.pow((t - 0.72) / 0.28, 1.7) * 0.72 : 0);
+    } else {
+      const t = (u - 0.84) / 0.16;
+      x = -2.05;
+      y = -0.48 + t * (0.28 + Math.sin(0.4) * 0.22 + 0.58 + 0.48);
+    }
+    pushPt(x, y, 0.42, goldBright, 0.105, 0.98, 1);
+    pushPt(x, y, -0.42, gold, 0.095, 0.84, 1, undefined, true);
+  }
+  const hullFill = 220;
+  for (let i = 0; i < hullFill; i++) {
+    const t = ((i * 0.6180339887) % 1);
+    const v = (i + 0.5) / hullFill;
+    const x = -2.0 + t * 2.75;
+    const topCurve = 0.26 + Math.sin(t * Math.PI * 1.4 + 0.4) * 0.2 + (t < 0.24 ? 0.55 * (1 - t / 0.24) : 0);
+    const botCurve = -0.45 + (t > 0.72 ? Math.pow((t - 0.72) / 0.28, 1.7) * 0.68 : 0);
     const y = botCurve + v * (topCurve - botCurve);
-    const isTrim = v > 0.88 || v < 0.1 || t < 0.06 || t > 0.93;
-    const rgb = isTrim ? goldBright : lerpRgb(crimson, redBright, 0.3 + v * 0.45);
-    pushPt(x, y, (rng() - 0.5) * 0.85, rgb, isTrim ? 0.14 : 0.15, isTrim ? 1.0 : 0.86, isTrim ? 1 : 0);
+    pushPt(x, y, (rng() - 0.5) * 0.72, lerpRgb(crimson, redBright, 0.25 + v * 0.5), 0.115, 0.88, 0, undefined, true);
   }
 
-  // === OVERFLOWING GIFT SACK behind Santa ===
+  // === OVERFLOWING GIFT SACK behind Santa (crisp outline + even spiral fill) ===
+  const sackOut = 48;
+  for (let i = 0; i < sackOut; i++) {
+    const a = (i / sackOut) * Math.PI * 2;
+    pushPt(-1.42 + Math.cos(a) * 0.52, 0.55 + Math.sin(a) * 0.62, 0.18, lerpRgb(emerald, goldBright, 0.45), 0.105, 0.94, 0);
+  }
+  for (let i = 0; i < 120; i++) {
+    const a = i * 2.3999632;
+    const rad = Math.sqrt((i + 0.5) / 120) * 0.92;
+    pushPt(-1.42 + Math.cos(a) * 0.52 * rad, 0.55 + Math.sin(a) * 0.62 * rad, (rng() - 0.5) * 0.5, lerpRgb(emerald, gold, rad * 0.35), 0.11, 0.86, 0, undefined, true);
+  }
+
+  // === SANTA CLAUS (crisp separated face, eyes, beard, belt buckle, brim, hat & waving arm!) ===
+  // Broad jolly torso with clean waist belt & center gold buckle
   for (let i = 0; i < 180; i++) {
-    const a = rng() * Math.PI * 2;
-    const rad = Math.pow(rng(), 0.52);
-    const sx = -1.42 + Math.cos(a) * 0.52 * rad;
-    const sy = 0.55 + Math.sin(a) * 0.62 * rad;
-    const isHighlight = rad > 0.82 && rng() > 0.5;
-    pushPt(sx, sy, (rng() - 0.5) * 0.6, isHighlight ? goldBright : lerpRgb(emerald, gold, rng() * 0.4), 0.145, 0.9);
+    const a = i * 2.3999632;
+    const rad = Math.sqrt((i + 0.5) / 180);
+    const x = -0.42 + Math.cos(a) * 0.48 * rad;
+    const y = 0.62 + Math.sin(a) * 0.52 * rad;
+    const isBelt = Math.abs(y - 0.44) < 0.075;
+    const isFur = Math.abs(x + 0.02) < 0.085 && y > 0.48;
+    const rgb = isBelt ? goldBright : isFur ? snow : lerpRgb(crimson, redBright, 0.35 + (y - 0.1) * 0.4);
+    pushPt(x, y, (rng() - 0.5) * 0.36, rgb, isBelt ? 0.11 : 0.115, 0.94, isBelt ? 1 : 0, undefined, !isBelt && !isFur);
   }
-
-  // === SANTA CLAUS (unmistakable crimson coat, white beard, hat & waving arm!) ===
-  // Broad jolly torso
-  for (let i = 0; i < 210; i++) {
-    const a = rng() * Math.PI * 2;
-    const rad = Math.pow(rng(), 0.55);
-    const x = -0.42 + Math.cos(a) * 0.52 * rad;
-    const y = 0.62 + Math.sin(a) * 0.55 * rad;
-    const isBelt = Math.abs(y - 0.44) < 0.08;
-    const isFur = Math.abs(x + 0.02) < 0.1 && rad > 0.4;
-    const rgb = isBelt ? goldBright : isFur ? snow : lerpRgb(crimson, redBright, 0.4 + rng() * 0.3);
-    pushPt(x, y, (rng() - 0.5) * 0.48, rgb, isBelt ? 0.15 : 0.155, 0.96, isBelt ? 1 : 0);
-  }
-  // Raised tossing/waving arm
+  // Raised tossing/waving arm connected cleanly to shoulder with white fur cuff & red mitten
   for (let i = 0; i < 65; i++) {
     const t = i / 64;
     const x = -0.15 + t * 0.68;
     const y = 0.9 + t * 0.48 + Math.sin(t * Math.PI) * 0.08;
-    const isCuff = t > 0.82;
-    pushPt(x, y, 0.14 + (rng() - 0.5) * 0.16, isCuff ? snow : redBright, isCuff ? 0.16 : 0.14, 0.98, isCuff ? 1 : 0);
+    const isCuff = t > 0.78 && t < 0.9;
+    const isMitten = t >= 0.9;
+    pushPt(x, y, 0.14, isCuff ? snow : isMitten ? goldBright : redBright, isCuff ? 0.13 : isMitten ? 0.125 : 0.105, 0.98, isCuff || isMitten ? 1 : 0);
   }
-  // Face profile
-  for (let i = 0; i < 55; i++) {
-    const a = rng() * Math.PI * 2;
-    const rad = Math.pow(rng(), 0.55);
-    pushPt(-0.28 + Math.cos(a) * 0.24 * rad, 1.32 + Math.sin(a) * 0.23 * rad, (rng() - 0.5) * 0.24, peach, 0.135, 0.95);
-  }
-  // Full billowing snow-white D/G beard & mustache
-  for (let i = 0; i < 140; i++) {
-    const t = rng();
-    const angle = rng() * Math.PI * 1.15 - Math.PI * 0.45;
-    const x = -0.12 + Math.cos(angle) * 0.36 * t - t * 0.12;
-    const y = 1.24 - Math.pow(t, 0.85) * 0.58 + (rng() - 0.5) * 0.1;
-    pushPt(x, y, 0.12 + (rng() - 0.5) * 0.26, snow, 0.15, 0.98, 1);
-  }
-  // Fluffy white fur hat brim
+  // Distinct warm peach face profile (strictly above beard & below hat brim!)
   for (let i = 0; i < 52; i++) {
-    const x = -0.62 + (i / 51) * 0.66;
-    pushPt(x, 1.54 + (rng() - 0.5) * 0.08, (rng() - 0.5) * 0.25, snow, 0.145, 1.0, 1);
+    const a = i * 2.3999632;
+    const rad = Math.sqrt((i + 0.5) / 52);
+    pushPt(-0.24 + Math.cos(a) * 0.22 * rad, 1.36 + Math.sin(a) * 0.16 * rad, 0.08, peach, 0.1, 0.96, 0);
   }
-  // Curved crimson Santa hat + snow pom-pom
-  for (let i = 0; i < 85; i++) {
-    const t = rng();
-    const baseW = (1 - t) * 0.32;
-    const x = -0.32 - Math.pow(t, 1.25) * 0.62 + (rng() - 0.5) * baseW * 1.4;
-    const y = 1.58 + Math.sin(t * Math.PI * 0.72) * 0.52 - t * 0.15;
-    pushPt(x, y, (rng() - 0.5) * 0.22, redBright, 0.14, 0.98);
+  // Tiny crisp eye glint & rosy cheek accent
+  pushPt(-0.14, 1.39, 0.22, hexToRgb('#1E293B'), 0.095, 1.0, 0);
+  pushPt(-0.11, 1.32, 0.22, redBright, 0.085, 0.92, 0);
+  // Sweeping snow-white D/G beard strictly framing jaw & chest (never hides face!)
+  for (let i = 0; i < 120; i++) {
+    const u = (i + 0.5) / 120;
+    const angle = (u * 2 - 1) * 1.15;
+    const depthRow = (i % 4) / 3;
+    const x = -0.14 + Math.sin(angle) * 0.22 * (0.55 + depthRow * 0.45) - (1 - depthRow) * 0.08;
+    const y = 1.2 - depthRow * 0.46 - Math.cos(angle) * 0.06;
+    pushPt(x, y, 0.14 + (rng() - 0.5) * 0.14, snow, 0.11, 0.98, 1);
+  }
+  // Crisp horizontal fluffy white fur hat brim cleanly above eyes
+  for (let i = 0; i < 42; i++) {
+    const t = i / 41;
+    const x = -0.56 + t * 0.64;
+    pushPt(x, 1.54 + Math.sin(t * Math.PI) * 0.04, 0.1, snow, 0.105, 1.0, 1);
+  }
+  // Curved crimson Santa hat tapering cleanly backward to white pom-pom
+  for (let i = 0; i < 84; i++) {
+    const t = (i + 0.5) / 84;
+    const side = ((i % 3) - 1) * (1 - t) * 0.16;
+    const x = -0.28 - Math.pow(t, 1.22) * 0.68;
+    const y = 1.59 + Math.sin(t * Math.PI * 0.72) * 0.5 - t * 0.16 + side;
+    pushPt(x, y, 0.08, redBright, 0.105, 0.98);
   }
   for (let i = 0; i < 20; i++) {
-    pushPt(-0.96 + (rng() - 0.5) * 0.14, 1.66 + (rng() - 0.5) * 0.14, (rng() - 0.5) * 0.12, snow, 0.16, 1.0, 2);
+    const a = i * 2.3999632;
+    const rad = Math.sqrt((i + 0.5) / 20) * 0.11;
+    pushPt(-0.98 + Math.cos(a) * rad, 1.66 + Math.sin(a) * rad, 0.1, snow, 0.115, 1.0, 2);
   }
 
   return out;
@@ -178,10 +215,17 @@ export interface SantaSceneHandle {
  */
 export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false): SantaSceneHandle {
   const fullSleighParts = buildSantaAndSleigh();
-  const sleighParts = isMobile ? fullSleighParts.filter((_, idx) => idx % 2 === 0) : fullSleighParts;
-  // Use lighter skeletal clones for the twin pulling reindeer
+  // Keep 100% of crisp face/beard/hat/arm/trim/front-runner details; thin only interior fill on light tiers
+  const sleighParts = isMobile
+    ? fullSleighParts.filter((p, idx) => (p.isFill ? idx % 2 === 0 : true))
+    : fullSleighParts;
+  // Preserve full antler/head/nose silhouette on pulling reindeer while thinning dense torso fill
   const fullDeer = buildReindeerRigParticles(4141, false);
-  const deerSub = fullDeer.filter((_, idx) => idx % (isMobile ? 5 : 3) === 0);
+  const deerSub = fullDeer.filter((p, idx) =>
+    p.boneCode === 2 && p.role === 2
+      ? true // keep Rudolph's ruby nose intact
+      : idx % (isMobile ? (p.boneCode === 0 ? 5 : 3) : 3) === 0
+  );
   const reinCount = isMobile ? 56 : 96;
   const trailCount = isMobile ? 160 : 380;
 
@@ -308,7 +352,7 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
       uSwirlAmp: { value: 0 },
       uAmbientAmp: { value: 0.015 },
       uGlobalAlpha: { value: 0 },
-      uSizeScale: { value: isMobile ? 1.24 : 1.0 },
+      uSizeScale: { value: isMobile ? 1.08 : 0.94 },
       uGlowIntensity: { value: 1.15 },
       uExplode: { value: 0 },
       uExplodeCenter: { value: new THREE.Vector3() },
@@ -338,6 +382,40 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
     new THREE.Vector3(12.2, 3.35, -0.25)
   );
 
+  // Precalculate 256-sample flat lookup table for flightCurve (eliminates 380 Vector3 allocations/frame!)
+  const LUT_STEPS = 256;
+  const curveLUT = new Float32Array((LUT_STEPS + 1) * 3);
+  const tmpPt = new THREE.Vector3();
+  const tmpTan = new THREE.Vector3();
+  for (let i = 0; i <= LUT_STEPS; i++) {
+    flightCurve.getPoint(i / LUT_STEPS, tmpPt);
+    curveLUT[i * 3] = tmpPt.x;
+    curveLUT[i * 3 + 1] = tmpPt.y;
+    curveLUT[i * 3 + 2] = tmpPt.z;
+  }
+
+  // Precalculate local catenary rein coordinates anchored directly from Santa's raised hand (-0.97, 1.38)
+  // to both reindeer collars: Deer 1 (2.13, 0.20, 0.36) & Deer 2 (4.13, 0.40, -0.18)!
+  const reinLocal = new Float32Array(reinCount * 3);
+  const halfRein = reinCount / 2;
+  for (let i = 0; i < reinCount; i++) {
+    const isFar = i >= halfRein;
+    const u = (i % halfRein) / Math.max(1, halfRein - 1);
+    const startX = -0.97;
+    const startY = 1.38;
+    const startZ = 0.14;
+    const endX = isFar ? 4.13 : 2.13;
+    const endY = isFar ? 0.4 : 0.2;
+    const endZ = isFar ? -0.18 : 0.36;
+    reinLocal[i * 3] = startX + (endX - startX) * u;
+    reinLocal[i * 3 + 1] = startY + (endY - startY) * u - Math.sin(u * Math.PI) * 0.42;
+    reinLocal[i * 3 + 2] = startZ + (endZ - startZ) * u;
+  }
+
+  const rigTrig1 = createRigTrigTable();
+  const rigTrig2 = createRigTrigTable();
+  const deerTmp = new Float32Array(3);
+
   return {
     group,
     update: (globalTime, progress, visibility, reducedMotion, beatPulse = 0, audioHigh = 0) => {
@@ -345,8 +423,12 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
       if (!group.visible) return;
 
       const t = Math.max(0, Math.min(1, progress));
-      const { position, tangent } = evaluateCubicBezier(flightCurve, t);
-      const bankPitch = Math.atan2(tangent.y, Math.max(0.1, tangent.x)) * 0.42;
+      flightCurve.getPoint(t, tmpPt);
+      flightCurve.getTangent(t, tmpTan);
+      const px = tmpPt.x;
+      const py = tmpPt.y;
+      const pz = tmpPt.z;
+      const bankPitch = Math.atan2(tmpTan.y, Math.max(0.1, tmpTan.x)) * 0.42;
       const cs = Math.cos(bankPitch);
       const sn = Math.sin(bankPitch);
 
@@ -354,9 +436,9 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
       const placeLocal = (idx: number, lx: number, ly: number, lz: number) => {
         const rx = (lx * cs - ly * sn) * sleighScale;
         const ry = (lx * sn + ly * cs) * sleighScale;
-        posArr[idx * 3] = position.x + rx;
-        posArr[idx * 3 + 1] = position.y + ry;
-        posArr[idx * 3 + 2] = position.z + lz * sleighScale;
+        posArr[idx * 3] = px + rx;
+        posArr[idx * 3 + 1] = py + ry;
+        posArr[idx * 3 + 2] = pz + lz * sleighScale;
       };
 
       // Sleigh & Santa
@@ -365,47 +447,45 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
         placeLocal(sleighStart + i, p.x - 1.5, p.y, p.z);
       }
 
-      // Twin galloping reindeer ahead of sleigh synced smoothly to continuous globalTime
-      const pose1 = evaluateReindeerGallop(globalTime, reducedMotion ? 0.38 : 1.55);
-      const pose2 = evaluateReindeerGallop(globalTime + 0.22, reducedMotion ? 0.38 : 1.55);
+      // Twin galloping reindeer ahead of sleigh (zero-allocation precomputed trig tables)
+      const speed = reducedMotion ? 0.38 : 1.55;
+      precomputeRigTrig(evaluateReindeerGallop(globalTime, speed), rigTrig1);
+      precomputeRigTrig(evaluateReindeerGallop(globalTime + 0.22, speed), rigTrig2);
       for (let i = 0; i < deerSub.length; i++) {
         const p = deerSub[i];
-        const [x1, y1, z1] = transformRigParticle(p, pose1, globalTime);
-        placeLocal(deer1Start + i, x1 * 0.56 + 1.45, y1 * 0.56 + 0.12, z1 * 0.56 + 0.36);
+        writeTransformedRigParticle(p, rigTrig1, globalTime, deerTmp, 0, 0.56, 1.45, 0.12, 0.36);
+        placeLocal(deer1Start + i, deerTmp[0], deerTmp[1], deerTmp[2]);
 
-        const [x2, y2, z2] = transformRigParticle(p, pose2, globalTime);
-        placeLocal(deer2Start + i, x2 * 0.56 + 3.45, y2 * 0.56 + 0.32, z2 * 0.56 - 0.18);
+        writeTransformedRigParticle(p, rigTrig2, globalTime, deerTmp, 0, 0.56, 3.45, 0.32, -0.18);
+        placeLocal(deer2Start + i, deerTmp[0], deerTmp[1], deerTmp[2]);
       }
 
-      // Shimmering curved golden D/G reins linking Santa to both reindeer
+      // Shimmering curved golden D/G reins (precalculated local coords)
       for (let i = 0; i < reinCount; i++) {
-        const isFar = i >= reinCount / 2;
-        const u = (i % (reinCount / 2)) / (reinCount / 2 - 1);
-        const startX = -1.25;
-        const startY = 0.88;
-        const endX = isFar ? 4.2 : 2.25;
-        const endY = isFar ? 0.72 : 0.52;
-        const rx = startX + (endX - startX) * u;
-        const ry = startY + (endY - startY) * u - Math.sin(u * Math.PI) * 0.36;
-        const rz = isFar ? -0.14 : 0.32;
-        placeLocal(reinStart + i, rx, ry, rz);
+        placeLocal(reinStart + i, reinLocal[i * 3], reinLocal[i * 3 + 1], reinLocal[i * 3 + 2]);
       }
 
-      // Flowing stardust flight trail following Bezier arc behind runners
+      // Flowing stardust flight trail read directly from flat LUT (hide before sleigh enters instead of bunching!)
       for (let i = 0; i < trailCount; i++) {
         const tr = trailOffsets[i];
-        const sampleT = Math.max(0, t - tr.back * 0.036);
-        const pt = flightCurve.getPoint(sampleT);
-        posArr[(trailStart + i) * 3] = pt.x - 1.5 + Math.sin(globalTime * 2 + tr.phase * 12) * 0.15;
-        posArr[(trailStart + i) * 3 + 1] = pt.y - 0.65 + tr.y;
-        posArr[(trailStart + i) * 3 + 2] = pt.z + tr.z;
+        const sampleT = t - tr.back * 0.036;
+        if (sampleT <= 0.01) {
+          posArr[(trailStart + i) * 3] = 0;
+          posArr[(trailStart + i) * 3 + 1] = 0;
+          posArr[(trailStart + i) * 3 + 2] = -200;
+          continue;
+        }
+        const lutIdx = Math.min(LUT_STEPS, Math.round(sampleT * LUT_STEPS)) * 3;
+        posArr[(trailStart + i) * 3] = curveLUT[lutIdx] - 2.2 + Math.sin(globalTime * 2 + tr.phase * 12) * 0.15;
+        posArr[(trailStart + i) * 3 + 1] = curveLUT[lutIdx + 1] - 0.65 + tr.y;
+        posArr[(trailStart + i) * 3 + 2] = curveLUT[lutIdx + 2] + tr.z;
       }
 
       posAttr.needsUpdate = true;
       mat.uniforms.uTime.value = globalTime;
       mat.uniforms.uGlobalAlpha.value = visibility;
       mat.uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
-      mat.uniforms.uTransitionEnergy.value = Math.max(0, (1 - visibility) * 0.55);
+      mat.uniforms.uTransitionEnergy.value = Math.max(0, (1 - visibility) * 0.22);
       mat.uniforms.uFlowDir.value.set(0.7, -0.35);
       mat.uniforms.uBeatPulse.value = beatPulse;
       mat.uniforms.uAudioHigh.value = audioHigh;

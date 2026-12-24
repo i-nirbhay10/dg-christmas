@@ -35,18 +35,17 @@ void main() {
   float sparkleBoost = max(0.0, vSparkle - 0.62);
   float roleGlow = vRole > 1.5 && vRole < 2.5 ? 1.55 : (vRole > 0.8 && vRole < 1.5 ? 1.32 : 1.0);
 
-  // Preserve rich true object hues (reds, evergreens, golds) with a warm-ivory core sparkle
-  // Only blend subtle icy aurora edge tint during active transition wind sweeps
+  // Preserve rich, crisp object hues & distinct outlines (avoid additive white blowout when letters overlap!)
   vec3 auroraEdge = vec3(0.55, 0.88, 1.0);
-  vec3 hotCoreColor = mix(vColor, vec3(1.0, 0.98, 0.92), clamp(0.28 + sparkleBoost * 0.48, 0.0, 0.82));
+  vec3 hotCoreColor = mix(vColor, vec3(1.0, 0.98, 0.92), clamp(0.1 + sparkleBoost * 0.24, 0.0, 0.42));
   vec3 trailTint = mix(vColor, auroraEdge, vTransition * 0.22);
-  float trailBoost = 1.0 + vTransition * 0.36;
+  float trailBoost = 1.0 + vTransition * 0.28;
   vec3 finalColor =
-    hotCoreColor * core * (1.28 + sparkleBoost * 0.5) +
-    trailTint * midGlow * 0.78 * uGlowIntensity * roleGlow * trailBoost +
-    mix(trailTint, vColor, 0.65) * wideGlow * 0.28 * uGlowIntensity * roleGlow * (1.0 + vTransition * 0.45);
+    hotCoreColor * core * (0.94 + sparkleBoost * 0.3) +
+    trailTint * midGlow * 0.48 * uGlowIntensity * roleGlow * trailBoost +
+    mix(trailTint, vColor, 0.72) * wideGlow * 0.14 * uGlowIntensity * roleGlow * (1.0 + vTransition * 0.32);
 
-  float energy = clamp(core * 1.12 + midGlow * 0.65 + wideGlow * 0.36, 0.0, 1.0);
+  float energy = clamp(core * 1.05 + midGlow * 0.48 + wideGlow * 0.22, 0.0, 1.0);
   float alpha = energy * vAlpha;
 
   if (alpha < 0.008) discard;

@@ -55,14 +55,15 @@ export function evaluateReindeerGallop(cycleTime: number, speed = 1.0): Reindeer
     bodyBounce,
     tailWag: Math.sin(phase * 1.5) * 0.22,
     legs: {
+      // Natural deer anatomy: front knee folds backward (-X), hind cannon sweeps forward (+X)
       frontLeftUpper: fl.upper,
-      frontLeftLower: fl.lower,
+      frontLeftLower: -fl.lower * 0.85,
       frontRightUpper: fr.upper,
-      frontRightLower: fr.lower,
+      frontRightLower: -fr.lower * 0.85,
       backLeftUpper: bl.upper,
-      backLeftLower: -bl.lower * 0.85,
+      backLeftLower: bl.lower * 0.72,
       backRightUpper: br.upper,
-      backRightLower: -br.lower * 0.85,
+      backRightLower: br.lower * 0.72,
     },
   };
 }

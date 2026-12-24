@@ -228,40 +228,50 @@ export function createHeroDGObjects(enableExtruded: boolean): HeroDGObjectsHandl
     starGroup,
     floorGlow,
     update: (time, opts) => {
-      floorMat.uniforms.uAlpha.value = opts.floorAlpha;
-      floorMat.uniforms.uTime.value = time;
       floorGlow.visible = opts.floorAlpha > 0.005;
+      if (floorGlow.visible) {
+        floorMat.uniforms.uAlpha.value = opts.floorAlpha;
+        floorMat.uniforms.uTime.value = time;
+      }
 
-      starMatUpdate(starRayMat, time, opts.starAlpha);
       starGroup.visible = opts.starAlpha > 0.005;
-      starHalo.rotation.z = Math.sin(time * 0.4) * 0.08;
+      if (starGroup.visible) {
+        starMatUpdate(starRayMat, time, opts.starAlpha);
+        starHalo.rotation.z = Math.sin(time * 0.4) * 0.08;
+      }
 
       streakGroup.visible = opts.streakAlpha > 0.005;
-      streakGroup.rotation.y = time * 0.22;
-      streakGroup.rotation.x = Math.sin(time * 0.28) * 0.16;
-      for (let i = 0; i < streakMaterials.length; i++) {
-        streakMaterials[i].opacity = opts.streakAlpha * (0.28 + 0.22 * Math.sin(time * 1.9 + i * 1.3));
+      if (streakGroup.visible) {
+        streakGroup.rotation.y = time * 0.22;
+        streakGroup.rotation.x = Math.sin(time * 0.28) * 0.16;
+        for (let i = 0; i < streakMaterials.length; i++) {
+          streakMaterials[i].opacity = opts.streakAlpha * (0.28 + 0.22 * Math.sin(time * 1.9 + i * 1.3));
+        }
       }
 
       if (instD && instG) {
-        const mat = instD.material as THREE.MeshStandardMaterial;
-        mat.opacity = opts.ornamentAlpha;
-        instD.visible = opts.ornamentAlpha > 0.01;
-        instG.visible = opts.ornamentAlpha > 0.01;
-        instD.rotation.y = time * 0.12;
-        instG.rotation.y = -time * 0.1;
+        const showInst = opts.ornamentAlpha > 0.01;
+        instD.visible = showInst;
+        instG.visible = showInst;
+        if (showInst) {
+          (instD.material as THREE.MeshStandardMaterial).opacity = opts.ornamentAlpha;
+          instD.rotation.y = time * 0.12;
+          instG.rotation.y = -time * 0.1;
+        }
       }
 
       if (monoD && monoG) {
-        const mat = monoD.material as THREE.MeshStandardMaterial;
-        mat.opacity = opts.monogramAlpha;
-        monoD.visible = opts.monogramAlpha > 0.01;
-        monoG.visible = opts.monogramAlpha > 0.01;
-        const floatY = 2.08 + Math.sin(time * 1.1) * 0.06;
-        monoD.position.y = floatY;
-        monoG.position.y = floatY;
-        monoD.rotation.y = Math.sin(time * 0.55) * 0.16;
-        monoG.rotation.y = -Math.sin(time * 0.55) * 0.16;
+        const showMono = opts.monogramAlpha > 0.01;
+        monoD.visible = showMono;
+        monoG.visible = showMono;
+        if (showMono) {
+          (monoD.material as THREE.MeshStandardMaterial).opacity = opts.monogramAlpha;
+          const floatY = 2.08 + Math.sin(time * 1.1) * 0.06;
+          monoD.position.y = floatY;
+          monoG.position.y = floatY;
+          monoD.rotation.y = Math.sin(time * 0.55) * 0.16;
+          monoG.rotation.y = -Math.sin(time * 0.55) * 0.16;
+        }
       }
     },
     dispose: () => {

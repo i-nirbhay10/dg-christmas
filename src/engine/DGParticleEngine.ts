@@ -108,7 +108,7 @@ export class DGParticleEngine {
         uMorph: { value: 0 },
         uMorphSpread: { value: 0.36 },
         uSwirlAmp: { value: 1.8 },
-        uAmbientAmp: { value: 0.06 },
+        uAmbientAmp: { value: 0.025 },
         uGlobalAlpha: { value: 1 },
         uSizeScale: { value: options.sizeScale ?? 1.0 },
         uGlowIntensity: { value: options.glowIntensity ?? 1.0 },
@@ -233,6 +233,7 @@ export class DGParticleEngine {
 
   setGlobalAlpha(alpha: number): void {
     this.material.uniforms.uGlobalAlpha.value = alpha;
+    this.mesh.visible = alpha > 0.005;
   }
 
   setTime(elapsed: number): void {

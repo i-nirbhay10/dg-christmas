@@ -177,6 +177,8 @@ export function sampleCanvasShape(
   drawFn(ctx, width, height);
 
   const img = ctx.getImageData(0, 0, width, height).data;
+  canvas.width = 0;
+  canvas.height = 0;
   const pts: DGParticlePoint[] = [];
 
   for (let y = 1; y < height - 1; y += step) {
@@ -312,7 +314,7 @@ export function sampleTextToParticles(
       ctx.fillText(text, w * 0.5, h * 0.52);
     },
     {
-      width: 520,
+      width: 440,
       height: 220,
       worldWidth: options.worldWidth,
       worldHeight: options.worldHeight,

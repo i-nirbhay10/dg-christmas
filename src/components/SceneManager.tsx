@@ -13,7 +13,6 @@ import {
 } from '@/config/experience';
 import { createDGAtlasTexture } from '@/engine/TypographyGenerator';
 import { createDGParticles } from '@/engine/DGParticleEngine';
-import { createParticleWave } from '@/engine/WaveEngine';
 import { createSnowfall } from '@/engine/SnowfallSystem';
 import { createHeroDGObjects } from '@/engine/HeroDGObjects';
 import { buildOpeningFormations } from '@/scenes/OpeningScene';
@@ -21,7 +20,6 @@ import { buildChristmasTreeFormation } from '@/scenes/ChristmasTreeScene';
 import { createReindeerScene } from '@/scenes/ReindeerScene';
 import { createSantaScene } from '@/scenes/SantaScene';
 import { createGiftScene } from '@/scenes/GiftScene';
-import { buildMagicWaveFormations } from '@/scenes/MagicWaveScene';
 import { buildFinalGreetingFormation } from '@/scenes/FinalGreetingScene';
 import { createFinaleImageScene } from '@/scenes/FinaleImageScene';
 import { audioManager } from '@/utils/audioManager';
@@ -48,10 +46,6 @@ type BeatId =
   | 'tree_release'
   | 'reindeer_glide'
   | 'santa_flight'
-  | 'wave_bell'
-  | 'wave_snowflake'
-  | 'wave_candycane'
-  | 'wave_ornament'
   | 'greeting_form'
   | 'greeting_to_finale'
   | 'finale_image'
@@ -74,6 +68,46 @@ interface StoryBeat {
  * guaranteeing zero attribute pops, zero hard cuts, and zero blank frames forever.
  */
 const STORY_FLOW: readonly StoryBeat[] = [
+  {
+    id: 'greeting_form',
+    chapter: 'greeting',
+    morphFrom: 'opening_scatter',
+    morphTo: 'greeting',
+    morphSpan: 3.6,
+    holdSpan: 5.4,
+    swirlAmp: 2.1,
+    spread: 0.38,
+  },
+  {
+    id: 'greeting_to_finale',
+    chapter: 'greeting',
+    morphFrom: 'greeting',
+    morphTo: 'opening_scatter',
+    morphSpan: 3.0,
+    holdSpan: 0.1,
+    swirlAmp: 1.8,
+    spread: 0.38,
+  },
+  {
+    id: 'finale_image',
+    chapter: 'greeting',
+    morphFrom: 'opening_scatter',
+    morphTo: 'opening_scatter',
+    morphSpan: 15.0,
+    holdSpan: 9.0,
+    swirlAmp: 0,
+    spread: 0,
+  },
+  {
+    id: 'finale_dissolve',
+    chapter: 'greeting',
+    morphFrom: 'opening_scatter',
+    morphTo: 'opening_scatter',
+    morphSpan: 3.4,
+    holdSpan: 0.2,
+    swirlAmp: 0,
+    spread: 0,
+  },
   {
     id: 'opening_awaken',
     chapter: 'opening',
@@ -109,10 +143,10 @@ const STORY_FLOW: readonly StoryBeat[] = [
     chapter: 'reindeer',
     morphFrom: 'tree',
     morphTo: 'opening_scatter',
-    morphSpan: 2.8,
-    holdSpan: 0.2,
-    swirlAmp: 2.2,
-    spread: 0.38,
+    morphSpan: 1.4,
+    holdSpan: 0.0,
+    swirlAmp: 2.0,
+    spread: 0.34,
   },
   {
     id: 'reindeer_glide',
@@ -120,7 +154,7 @@ const STORY_FLOW: readonly StoryBeat[] = [
     morphFrom: 'opening_scatter',
     morphTo: 'opening_scatter',
     morphSpan: 0.01,
-    holdSpan: 7.4,
+    holdSpan: 6.2,
     swirlAmp: 0,
     spread: 0,
   },
@@ -131,86 +165,6 @@ const STORY_FLOW: readonly StoryBeat[] = [
     morphTo: 'opening_scatter',
     morphSpan: 0.01,
     holdSpan: 8.6,
-    swirlAmp: 0,
-    spread: 0,
-  },
-  {
-    id: 'wave_bell',
-    chapter: 'waves',
-    morphFrom: 'opening_scatter',
-    morphTo: 'wave_bell',
-    morphSpan: 3.1,
-    holdSpan: 2.4,
-    swirlAmp: 1.85,
-    spread: 0.34,
-  },
-  {
-    id: 'wave_snowflake',
-    chapter: 'waves',
-    morphFrom: 'wave_bell',
-    morphTo: 'wave_snowflake',
-    morphSpan: 2.9,
-    holdSpan: 2.4,
-    swirlAmp: 2.0,
-    spread: 0.36,
-  },
-  {
-    id: 'wave_candycane',
-    chapter: 'waves',
-    morphFrom: 'wave_snowflake',
-    morphTo: 'wave_candycane',
-    morphSpan: 2.8,
-    holdSpan: 2.3,
-    swirlAmp: 1.9,
-    spread: 0.34,
-  },
-  {
-    id: 'wave_ornament',
-    chapter: 'waves',
-    morphFrom: 'wave_candycane',
-    morphTo: 'wave_ornament',
-    morphSpan: 2.8,
-    holdSpan: 2.4,
-    swirlAmp: 1.95,
-    spread: 0.34,
-  },
-  {
-    id: 'greeting_form',
-    chapter: 'greeting',
-    morphFrom: 'wave_ornament',
-    morphTo: 'greeting',
-    morphSpan: 3.6,
-    holdSpan: 5.4,
-    swirlAmp: 2.1,
-    spread: 0.38,
-  },
-  {
-    id: 'greeting_to_finale',
-    chapter: 'greeting',
-    morphFrom: 'greeting',
-    morphTo: 'opening_scatter',
-    morphSpan: 3.0,
-    holdSpan: 0.1,
-    swirlAmp: 1.8,
-    spread: 0.38,
-  },
-  {
-    id: 'finale_image',
-    chapter: 'greeting',
-    morphFrom: 'opening_scatter',
-    morphTo: 'opening_scatter',
-    morphSpan: 15.0,
-    holdSpan: 9.0,
-    swirlAmp: 0,
-    spread: 0,
-  },
-  {
-    id: 'finale_dissolve',
-    chapter: 'greeting',
-    morphFrom: 'opening_scatter',
-    morphTo: 'opening_scatter',
-    morphSpan: 3.4,
-    holdSpan: 0.2,
     swirlAmp: 0,
     spread: 0,
   },
@@ -277,20 +231,43 @@ export function SceneManager({
 
     const reducedMotion =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const quality = detectQualityProfile(reducedMotion);
     const easeSine = gsap.parseEase('sine.inOut');
 
+    // Create renderer first (antialias: false eliminates 4x MSAA bandwidth tax on additive glowing quads!)
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !quality.isMobile && quality.tier !== 'low',
+        antialias: false,
         alpha: false,
+        stencil: false,
         powerPreference: 'high-performance',
       });
     } catch {
       onContextLostRef.current?.();
       return;
     }
+
+    // Inspect actual GPU hardware so integrated/legacy/software GPUs never run discrete-desktop counts
+    const gl = renderer.getContext();
+    let gpuRendererStr = '';
+    try {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbg) {
+        gpuRendererStr = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+      }
+    } catch {
+      gpuRendererStr = '';
+    }
+    const isSoftwareGpu = /swiftshader|llvmpipe|software|mesa offscreen|basic render/i.test(gpuRendererStr);
+    const isWeakGpu = /intel.*(hd|uhd|iris|gma)|adreno\s*\(tm\)\s*[2345]|adreno\s*\(tm\)\s*6[01]|mali-[4gt]|mali-g[35]|powervr|videocore/i.test(
+      gpuRendererStr
+    );
+    const quality = detectQualityProfile(reducedMotion, {
+      renderer: gpuRendererStr,
+      isSoftware: isSoftwareGpu,
+      isWeakGpu,
+    });
+    const isLightTier = quality.isMobile || quality.tier !== 'high';
 
     const initW = Math.max(1, container.clientWidth || window.innerWidth);
     const initH = Math.max(1, container.clientHeight || window.innerHeight);
@@ -350,13 +327,8 @@ export function SceneManager({
     backdropMesh.frustumCulled = false;
     scene.add(backdropMesh);
 
-    // 2) Core High-Res D/G Glyph Atlas (R: sharp core, G: frost halo, B: wide bloom)
-    const atlas = createDGAtlasTexture();
-    if (quality.isMobile) {
-      atlas.texture.generateMipmaps = false;
-      atlas.texture.minFilter = THREE.LinearFilter;
-      atlas.texture.needsUpdate = true;
-    }
+    // 2) Core High-Res D/G Glyph Atlas (disable mipmaps on light/integrated/mobile tiers for 2x faster bilinear sampling)
+    const atlas = createDGAtlasTexture(isLightTier);
 
     // 3) Uninterrupted Multi-Layer Continuous Snowfall & Deep Starfield
     const snowfall = createSnowfall(quality.snowCount, quality.starCount, atlas.texture);
@@ -377,36 +349,20 @@ export function SceneManager({
 
     const opening = buildOpeningFormations(quality.mainParticleCount);
     const tree = buildChristmasTreeFormation(quality.mainParticleCount);
-    const wavesHero = buildMagicWaveFormations(quality.mainParticleCount);
     const greeting = buildFinalGreetingFormation(quality.mainParticleCount);
 
     mainEngine.registerFormation('opening_scatter', opening.scatter);
     mainEngine.registerFormation('opening_genesis', opening.genesis);
     mainEngine.registerFormation('tree', tree);
-    mainEngine.registerFormation('wave_bell', wavesHero.bell);
-    mainEngine.registerFormation('wave_snowflake', wavesHero.snowflake);
-    mainEngine.registerFormation('wave_candycane', wavesHero.candyCane);
-    mainEngine.registerFormation('wave_ornament', wavesHero.ornament);
     mainEngine.registerFormation('greeting', greeting);
 
-    // 5) Dedicated Frozen Aurora Wave Ocean Engine
-    const waveEngine = createParticleWave({
-      count: quality.waveParticleCount,
-      atlasTexture: atlas.texture,
-      width: 38,
-      depth: 26,
-      yOffset: -2.45,
-    });
-    waveEngine.setReducedMotion(reducedMotion);
-    scene.add(waveEngine.mesh);
-
-    // 6) Dedicated Articulated Rigged Actors & Finale Image Reconstruction
-    const reindeerScene = createReindeerScene(atlas.texture, quality.isMobile);
-    const santaScene = createSantaScene(atlas.texture, quality.isMobile);
+    // 5) Dedicated Articulated Rigged Actors & Finale Image Reconstruction
+    const reindeerScene = createReindeerScene(atlas.texture, isLightTier);
+    const santaScene = createSantaScene(atlas.texture, isLightTier);
     const giftScene = createGiftScene(atlas.texture);
-    const finaleCols = quality.isMobile
-      ? quality.tier === 'low' ? 58 : 74
-      : quality.tier === 'high' ? 152 : 110;
+    const finaleCols = isLightTier
+      ? quality.tier === 'low' ? 54 : 68
+      : 120;
     const finaleScene = createFinaleImageScene(atlas.texture, finaleCols);
     setFinaleImageRef.current = (url: string) => finaleScene.setImage(url);
     if (finaleImageUrl) finaleScene.setImage(finaleImageUrl);
@@ -419,7 +375,6 @@ export function SceneManager({
     // Smoothly damped continuous state variables (eliminates every possible snap/jump)
     const smooth = {
       mainAlpha: 0.85,
-      waveOpacity: 0,
       floorAlpha: 0.16,
       starAlpha: 0,
       streakAlpha: 0.34,
@@ -480,19 +435,14 @@ export function SceneManager({
       if (beat.id === 'santa_flight') {
         giftScene.resetEvents();
         story.santaProgress = 0;
-      } else if (beat.id === 'reindeer_glide') {
+      } else if (beat.id === 'tree_release') {
+        // Start reindeer right at the beginning of Chapter III (zero dead waiting!)
         story.reindeerProgress = 0;
       }
 
       if (beat.chapter !== story.lastChapter) {
         story.lastChapter = beat.chapter;
         audioManager.onChapterEnter(beat.chapter);
-      } else if (
-        beat.id === 'wave_snowflake' ||
-        beat.id === 'wave_candycane' ||
-        beat.id === 'wave_ornament'
-      ) {
-        audioManager.playSculptureMorphChime();
       }
     };
 
@@ -501,59 +451,75 @@ export function SceneManager({
       enterBeat(0);
     };
 
+    // Cache viewport dimensions (eliminates per-frame DOM layout reflow checks!)
+    let viewW = initW;
+    let viewH = initH;
+    let aspect = Math.max(0.45, viewW / Math.max(1, viewH));
+    let baseZ = aspect < 0.78 ? 22.8 : aspect < 1.1 ? 19.6 : EXPERIENCE_CONFIG.baseCameraZ;
+
     // Pointer parallax smoothing
     const pointerTarget = { x: 0, y: 0 };
     const pointerSmooth = { x: 0, y: 0 };
     const handlePointerMove = (e: PointerEvent) => {
-      pointerTarget.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      pointerTarget.y = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+      pointerTarget.x = (e.clientX / Math.max(1, viewW)) * 2 - 1;
+      pointerTarget.y = -((e.clientY / Math.max(1, viewH)) * 2 - 1);
     };
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
 
     const handleResize = () => {
-      const w = Math.max(1, container.clientWidth || window.innerWidth);
-      const h = Math.max(1, container.clientHeight || window.innerHeight);
-      camera.aspect = w / h;
+      viewW = Math.max(1, container.clientWidth || window.innerWidth);
+      viewH = Math.max(1, container.clientHeight || window.innerHeight);
+      aspect = Math.max(0.45, viewW / viewH);
+      baseZ = aspect < 0.78 ? 22.8 : aspect < 1.1 ? 19.6 : EXPERIENCE_CONFIG.baseCameraZ;
+      camera.aspect = viewW / viewH;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(viewW, viewH);
       snowfall.setPixelRatio(renderer.getPixelRatio());
     };
     window.addEventListener('resize', handleResize);
 
-    // Master RAF loop with clamped delta-time & adaptive mobile DPR governor
+    // Master RAF loop with single-instance guard, viewport/tab pause, & adaptive DPR governor
     let rafId = 0;
-    const startPerf = performance.now();
-    let prevPerf = startPerf;
+    let isDisposed = false;
+    let isInViewport = true;
+    let isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
+    let isLoopRunning = false;
+    let elapsed = 0;
+    let prevPerf = performance.now();
     let greetingProgressOut = 0;
     let smoothFpsDt = 1 / 60;
     let activeDpr = quality.maxDpr;
+    const minDpr = isLightTier ? 0.65 : 0.85;
     let dprCheckTimer = 0;
+    let snowWindSpeed = 0.28;
+    let snowWindOffset = 0;
+    let snowOpacitySmooth = 0.8;
+    let starsOpacitySmooth = 0.88;
 
     const renderLoop = (nowPerf: number) => {
+      if (isDisposed || !isInViewport || !isTabVisible) {
+        isLoopRunning = false;
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(renderLoop);
       const rawDt = (nowPerf - prevPerf) * 0.001;
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
       prevPerf = nowPerf;
-      const elapsed = (nowPerf - startPerf) * 0.001;
+      elapsed += dt;
 
-      // Adaptive DPR step-down if a phone thermal-throttles or dips below ~38 FPS
-      if (activeDpr > 1.0 && rawDt < 0.25) {
-        smoothFpsDt += (rawDt - smoothFpsDt) * 0.06;
+      // Adaptive DPR step-down whenever a device drops below ~45 FPS (works even when starting at DPR 1.0!)
+      if (activeDpr > minDpr && rawDt < 0.25) {
+        smoothFpsDt += (rawDt - smoothFpsDt) * 0.1;
         dprCheckTimer += dt;
-        if (dprCheckTimer > 2.2 && smoothFpsDt > 0.026) {
+        if (dprCheckTimer > 1.2 && smoothFpsDt > 0.022) {
           dprCheckTimer = 0;
-          activeDpr = Math.max(1.0, +(activeDpr - 0.15).toFixed(2));
+          smoothFpsDt = 1 / 60;
+          activeDpr = Math.max(minDpr, +(activeDpr - 0.12).toFixed(2));
           renderer.setPixelRatio(activeDpr);
           snowfall.setPixelRatio(activeDpr);
         }
       }
-
-      const aspect = Math.max(
-        0.45,
-        (container.clientWidth || window.innerWidth) /
-          Math.max(1, container.clientHeight || window.innerHeight)
-      );
-      const baseZ = aspect < 0.78 ? 22.8 : aspect < 1.1 ? 19.6 : EXPERIENCE_CONFIG.baseCameraZ;
 
       // Critically-damped pointer parallax
       pointerSmooth.x = damp(pointerSmooth.x, pointerTarget.x, 4.0, dt);
@@ -561,7 +527,6 @@ export function SceneManager({
 
       mainEngine.setTime(elapsed);
       mainEngine.setParallax(pointerSmooth.x, pointerSmooth.y);
-      waveEngine.setParallax(pointerSmooth.x, pointerSmooth.y);
       reindeerScene.setParallax(pointerSmooth.x, pointerSmooth.y);
       santaScene.setParallax(pointerSmooth.x, pointerSmooth.y);
       giftScene.setParallax(pointerSmooth.x, pointerSmooth.y);
@@ -580,18 +545,27 @@ export function SceneManager({
       backdropMat.uniforms.uBeatPulse.value = beatPulse;
       backdropMat.uniforms.uAudioEnergy.value = audio.energy;
 
-      // Continuous winter snowfall softly energized by live music energy & beat sparkles
-      const continuousWind = 0.3 + Math.sin(elapsed * 0.14) * 0.2 + audio.energy * 0.28;
+      // Continuous winter snowfall using smoothly INTEGRATED wind offset
+      // (eliminates horizontal teleporting/jittering when music beats change)
+      const targetWindSpeed = 0.28 + Math.sin(elapsed * 0.14) * 0.14 + audio.energy * 0.18;
+      snowWindSpeed = damp(snowWindSpeed, targetWindSpeed, 1.8, dt);
+      snowWindOffset += dt * snowWindSpeed;
+      if (snowWindOffset > 20800) snowWindOffset -= 20800; // exact common multiple of 40 and 52 (zero seam!)
+
+      const targetSnowOpacity = enteredRef.current ? 0.86 + audio.energy * 0.08 : 0.8;
+      const targetStarsOpacity = 0.86 + beatPulse * 0.1;
+      snowOpacitySmooth = damp(snowOpacitySmooth, targetSnowOpacity, 3.0, dt);
+      starsOpacitySmooth = damp(starsOpacitySmooth, targetStarsOpacity, 4.5, dt);
+
       snowfall.update(
         elapsed,
-        enteredRef.current ? 0.88 + audio.high * 0.14 : 0.8,
-        continuousWind,
-        0.88 + beatPulse * 0.22
+        snowOpacitySmooth,
+        snowWindOffset,
+        starsOpacitySmooth
       );
 
       // Target visual parameters (smoothly damped every frame)
       let tMainAlpha = 0.86;
-      let tWaveOpacity = 0;
       let tFloorAlpha = 0.16;
       let tStarAlpha = 0;
       let tStreakAlpha = 0.34;
@@ -621,6 +595,8 @@ export function SceneManager({
       let fAssemble = 0;
       let fFinishGlow = 0;
       let fSheen = -0.4;
+      let fBeatProgress = 0;
+      let fIsDissolving = false;
 
       if (!enteredRef.current) {
         // Serene living winter curtain calmly floating in opening_scatter (zero jitter, zero snap on Enter)
@@ -714,37 +690,38 @@ export function SceneManager({
             break;
 
           case 'tree_release':
-            tMainAlpha = 0.96 - easedMorph * 0.68;
-            tStreakAlpha = morphBell * 0.52;
-            tOrnamentAlpha = 0.22;
+            // Reindeer enters smoothly right as the pine tree dissolves (no wait/blank delay!)
+            story.reindeerProgress = easedMorph * 0.18;
+            tMainAlpha = 0.96 - easedMorph * 0.72;
+            tStreakAlpha = morphBell * 0.48;
+            tOrnamentAlpha = 0.2;
             tFloorAlpha = 0.92 * (1 - easedMorph) + 0.14;
-            tStarAlpha = 1 - smootherstep(easedMorph * 1.4);
-            tReindeerVis = smootherstep((easedMorph - 0.48) / 0.52) * 0.65;
-            tCamZ = baseZ + 0.25;
+            tStarAlpha = 1 - smootherstep(easedMorph * 1.6);
+            tReindeerVis = smootherstep(easedMorph * 1.35);
+            tCamZ = baseZ + 0.25 + easedMorph * 0.15;
             tWarmth = 0.55;
             tAurora = 1.18;
-            tTransEnergy = morphBell * 0.95;
+            tTransEnergy = morphBell * 0.82;
             tFlowX = 1.05;
             tFlowY = 0.18; // rightward winter wind carries dissolving pine into the reindeer
-            tFog = morphBell * 0.72;
-            tAuroraPulse = morphBell * 0.8;
-            tFrostBloom = morphBell * 0.62;
+            tFog = morphBell * 0.55;
+            tAuroraPulse = morphBell * 0.68;
+            tFrostBloom = morphBell * 0.48;
             tRotY = Math.sin(elapsed * 0.22) * 0.12;
             accentTarget.set(DG_COLORS.glacierCyan);
             break;
 
           case 'reindeer_glide': {
-            story.reindeerProgress = beatProgress;
+            // Seamlessly continue from tree_release (0.18 -> 1.0) with no dip back to invisible
+            story.reindeerProgress = 0.18 + beatProgress * 0.82;
             const exitBlend = smootherstep((beatProgress - 0.76) / 0.24);
-            tMainAlpha = 0.24 + exitBlend * 0.1;
+            tMainAlpha = exitBlend * 0.14;
             tFloorAlpha = 0.16;
             tOrnamentAlpha = 0.14;
             tStreakAlpha = 0.18 + exitBlend * 0.24;
-            tReindeerVis =
-              smootherstep(Math.min(1, beatProgress * 4.5)) *
-              (1 - smootherstep(Math.max(0, (beatProgress - 0.82) / 0.18)));
+            tReindeerVis = 1 - smootherstep(Math.max(0, (beatProgress - 0.82) / 0.18));
             tSantaVis = smootherstep((beatProgress - 0.84) / 0.16) * 0.45;
-            tCamX = -0.35 + beatProgress * 0.7 + pointerSmooth.x * 0.25;
+            tCamX = -0.35 + story.reindeerProgress * 0.7 + pointerSmooth.x * 0.25;
             tCamZ = baseZ + 0.45;
             tCamY = 0.22;
             tWarmth = 0.56;
@@ -763,14 +740,13 @@ export function SceneManager({
           case 'santa_flight': {
             story.santaProgress = beatProgress;
             const exitBlend = smootherstep((beatProgress - 0.78) / 0.22);
-            tMainAlpha = 0.2 + exitBlend * 0.26;
+            tMainAlpha = exitBlend * 0.34;
             tFloorAlpha = 0.12;
             tOrnamentAlpha = 0.18;
             tStreakAlpha = 0.24 + exitBlend * 0.25;
             tSantaVis =
               smootherstep(Math.min(1, beatProgress * 5.0)) *
               (1 - smootherstep(Math.max(0, (beatProgress - 0.84) / 0.16)));
-            tWaveOpacity = exitBlend * 0.34;
             tCamX = -0.4 + beatProgress * 0.8 + pointerSmooth.x * 0.25;
             tCamZ = baseZ + 0.65;
             tCamY = 0.35;
@@ -778,7 +754,7 @@ export function SceneManager({
             tAurora = 1.15;
             tTransEnergy = exitBlend * 0.75;
             tFlowX = 0.25;
-            tFlowY = -0.82; // cascading snow curtain settles from sky flight into the aurora ocean
+            tFlowY = -0.62; // cascading snow curtain transitions directly into the winter greeting wreath
             tFog = exitBlend * 0.58;
             tAuroraPulse = exitBlend * 0.85;
             tFrostBloom = exitBlend * 0.48;
@@ -787,35 +763,8 @@ export function SceneManager({
             break;
           }
 
-          case 'wave_bell':
-          case 'wave_snowflake':
-          case 'wave_candycane':
-          case 'wave_ornament':
-            tMainAlpha = 0.96;
-            tWaveOpacity =
-              beat.id === 'wave_bell' ? 0.35 + easedMorph * 0.57 : 0.92;
-            tStreakAlpha = 0.38 + morphBell * 0.22;
-            tOrnamentAlpha = 0.24;
-            tFloorAlpha = 0.1;
-            tCamZ = baseZ - 0.45;
-            tCamY = 0.45 + Math.sin(elapsed * 0.32) * 0.12;
-            tLookY = 0.2;
-            tWarmth = 0.6;
-            tAurora = 1.3;
-            tTransEnergy = morphBell * 0.62;
-            tFlowX = 0;
-            tFlowY = 0.18;
-            tWaveAmp = morphBell * 0.38; // harmonic wave ripple carries sculptures smoothly into each other
-            tFog = morphBell * 0.32;
-            tAuroraPulse = morphBell * 0.65;
-            tFrostBloom = morphBell * 0.42;
-            tRotY = Math.sin(elapsed * 0.42) * 0.26;
-            accentTarget.set(DG_COLORS.borealisTeal);
-            break;
-
           case 'greeting_form':
             tMainAlpha = 0.96;
-            tWaveOpacity = (1 - easedMorph) * 0.85;
             tFloorAlpha = 0.1 + easedMorph * 0.36;
             tOrnamentAlpha = 0.28;
             tMonogramAlpha = quality.enableExtrudedHero
@@ -840,7 +789,6 @@ export function SceneManager({
 
           case 'greeting_to_finale':
             tMainAlpha = 0.96 - easedMorph * 0.72;
-            tWaveOpacity = 0;
             tFloorAlpha = 0.46 * (1 - easedMorph);
             tOrnamentAlpha = 0.22 * (1 - easedMorph * 0.5);
             tMonogramAlpha = quality.enableExtrudedHero
@@ -868,18 +816,17 @@ export function SceneManager({
           case 'finale_image': {
             // Natural 8-step finale: Original Photo -> Break -> D/G Characters -> Swirl -> Assemble -> Complete
             const p = beatProgress;
-            tMainAlpha = 0.16;
-            tWaveOpacity = 0;
+            tMainAlpha = 0;
             tFloorAlpha = 0.14;
             tOrnamentAlpha = 0.08;
             tStreakAlpha = Math.sin(Math.max(0, Math.min(1, (p - 0.3) / 0.4)) * Math.PI) * 0.24;
-            // Gentle cinema push-in as the pure D/G portrait crystallizes into sharp focus
+            // Fit full 15.2-unit DG Team photograph cleanly inside narrow/portrait viewports too
+            const halfFovTan = Math.tan((EXPERIENCE_CONFIG.cameraFov * Math.PI) / 360);
+            const fitZ = Math.max(baseZ + 1.0, 8.2 / Math.max(0.25, halfFovTan * aspect));
             tCamZ =
-              baseZ +
-              1.0 -
-              smootherstep(p / 0.25) * 0.4 -
-              smootherstep((p - 0.62) / 0.25) * 0.72 +
-              (aspect < 0.78 ? 4.8 : 0);
+              fitZ -
+              smootherstep(p / 0.25) * 0.35 -
+              smootherstep((p - 0.62) / 0.25) * 0.55;
             tCamY = 0.34;
             tLookY = 0.34;
             tWarmth = 0.48;
@@ -889,7 +836,9 @@ export function SceneManager({
             tFinaleOpacity = 1.0;
             accentTarget.set(DG_COLORS.iceBlue);
 
-            // Phase 1 (0.00 - 0.13): Original photo displayed crisply
+            // Pass normalized progress straight into FinaleImageScene (drives HTML Canvas DG Team sequence)
+            fBeatProgress = p;
+            // Phase 1 (0.00 - 0.13): Original photo displayed crisply (custom uploaded photos only)
             // Phase 2 (0.13 - 0.28): Dissolve photo into tiny glowing pixel sparks
             fPhotoDissolve = smootherstep((p - 0.13) / 0.16);
             fPhotoOpacity = 1.0 - smootherstep((p - 0.22) / 0.09);
@@ -908,9 +857,10 @@ export function SceneManager({
           }
 
           case 'finale_dissolve':
+            fIsDissolving = true;
+            fBeatProgress = 1.0;
             greetingProgressOut = easedMorph;
             tMainAlpha = 0.16 + easedMorph * 0.7;
-            tWaveOpacity = 0;
             tFloorAlpha = 0.14 * (1 - easedMorph);
             tOrnamentAlpha = 0.08 + easedMorph * 0.18;
             tStreakAlpha = morphBell * 0.28;
@@ -941,12 +891,11 @@ export function SceneManager({
 
         emitUI(beat.chapter, showTagline, showGreeting, showFinaleCaption);
 
-        // Beat-snapped progression: advance right on the next live musical beat after
-        // the scene finishes its natural morph + hold (with 0.85s ceiling if muted/quiet)
+        // Beat-snapped progression (skip beat wait on tree_release so reindeer glides in with zero delay!)
         const overtime = story.beatElapsed - totalBeatSpan;
         if (
           overtime >= 0 &&
-          (!audio.isPlaying || audio.isBeatFrame || overtime >= 0.85)
+          (beat.id === 'tree_release' || !audio.isPlaying || audio.isBeatFrame || overtime >= 0.85)
         ) {
           const nextIdx = (story.beatIndex + 1) % STORY_FLOW.length;
           enterBeat(nextIdx);
@@ -955,7 +904,6 @@ export function SceneManager({
 
       // Critically-damped interpolation across every visual parameter (butter-smooth!)
       smooth.mainAlpha = damp(smooth.mainAlpha, tMainAlpha, 3.2, dt);
-      smooth.waveOpacity = damp(smooth.waveOpacity, tWaveOpacity, 2.4, dt);
       smooth.floorAlpha = damp(smooth.floorAlpha, tFloorAlpha, 2.6, dt);
       smooth.starAlpha = damp(smooth.starAlpha, tStarAlpha, 2.8, dt);
       smooth.streakAlpha = damp(smooth.streakAlpha, tStreakAlpha, 2.6, dt);
@@ -990,12 +938,6 @@ export function SceneManager({
       mainEngine.setAudioBeat(beatPulse, audio.high);
       mainEngine.mesh.rotation.y = reducedMotion ? smooth.rotY * 0.25 : smooth.rotY;
 
-      waveEngine.update(
-        elapsed,
-        smooth.waveOpacity,
-        1.0 + audio.bass * 0.42 + beatPulse * 0.22,
-        0.85 + Math.sin(elapsed * 0.72) * 0.15 + beatPulse * 0.48
-      );
       reindeerScene.update(elapsed, story.reindeerProgress, smooth.reindeerVis, reducedMotion, beatPulse, audio.high);
       santaScene.update(elapsed, story.santaProgress, smooth.santaVis, reducedMotion, beatPulse, audio.high);
       giftScene.update(
@@ -1018,6 +960,8 @@ export function SceneManager({
         finishGlow: fFinishGlow + beatPulse * 0.16 * (fFinishGlow > 0.5 ? 1 : 0),
         sheen: fSheen,
         reducedMotion,
+        beatProgress: fBeatProgress,
+        isDissolving: fIsDissolving,
       });
 
       heroObjects.update(elapsed, {
@@ -1040,7 +984,41 @@ export function SceneManager({
 
       renderer.render(scene, camera);
     };
-    rafId = requestAnimationFrame(renderLoop);
+    const syncLoopState = () => {
+      const shouldRun = !isDisposed && isInViewport && isTabVisible;
+      if (shouldRun && !isLoopRunning) {
+        if (rafId) cancelAnimationFrame(rafId);
+        isLoopRunning = true;
+        prevPerf = performance.now();
+        rafId = requestAnimationFrame(renderLoop);
+      } else if (!shouldRun && isLoopRunning) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        isLoopRunning = false;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      syncLoopState();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          isInViewport = entries.some((entry) => entry.isIntersecting);
+          syncLoopState();
+        },
+        { threshold: 0.01 }
+      );
+      observer.observe(container);
+    }
+
+    syncLoopState();
 
     // If already entered on mount, begin immediately at beat 0
     if (enteredRef.current) {
@@ -1048,14 +1026,20 @@ export function SceneManager({
     }
 
     return () => {
-      cancelAnimationFrame(rafId);
+      isDisposed = true;
+      isLoopRunning = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       triggerStartRef.current = null;
 
       mainEngine.dispose();
-      waveEngine.dispose();
       snowfall.dispose();
       reindeerScene.dispose();
       santaScene.dispose();
