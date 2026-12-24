@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useCallback } from 'react';
-import { X, Upload, Download, RotateCcw, Wand2 } from 'lucide-react';
+import { X, Upload, Download, RotateCcw, Wand2, Play } from 'lucide-react';
 import {
   DGArtworkPaletteMode,
   DGArtworkResult,
@@ -9,11 +9,12 @@ import {
   processImageToDGArtwork,
   renderDGArtworkToCanvas,
 } from '@/utils/imageProcessor';
+import { AnimatedTextArtwork } from './AnimatedTextArtwork';
 
 const PALETTE_OPTIONS: Array<{ id: DGArtworkPaletteMode; label: string; swatch: string }> = [
+  { id: 'festiveColor', label: 'Original Color', swatch: 'from-[#5EEAD4] via-[#F4A261] to-[#F45B82]' },
   { id: 'royal', label: 'Glacial Frost', swatch: 'from-[#1E4D6B] via-[#7DD3FC] to-[#F5FAFF]' },
   { id: 'gold', label: 'Diamond Ice', swatch: 'from-[#4B82A8] via-[#BAE6FD] to-[#FFFFFF]' },
-  { id: 'festiveColor', label: 'Aurora Color', swatch: 'from-[#5EEAD4] via-[#7DD3FC] to-[#F45B82]' },
 ];
 
 interface UploadExperienceProps {
@@ -30,20 +31,27 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
-  const [paletteMode, setPaletteMode] = useState<DGArtworkPaletteMode>('royal');
-  const [density, setDensity] = useState(0.7);
-  const [splitPos, setSplitPos] = useState(50);
+  const [paletteMode, setPaletteMode] = useState<DGArtworkPaletteMode>('festiveColor');
+  const [density, setDensity] = useState(0.75);
+  const [splitPos, setSplitPos] = useState(0); // Start showing full animated assembly, drag to compare!
+  const [animReplayKey, setAnimReplayKey] = useState(0);
+  const [animDone, setAnimDone] = useState(false);
 
   const runPipeline = useCallback(
     async (dataUrl: string, mode: DGArtworkPaletteMode, densityVal: number) => {
       setProcessing(true);
+      setAnimDone(false);
       setError(null);
       try {
+        // Yield a frame so the analyzing indicator paints cleanly without freezing
+        await new Promise((r) => requestAnimationFrame(() => r(undefined)));
         const res = await processImageToDGArtwork(dataUrl, {
           paletteMode: mode,
           density: densityVal,
         });
         setArtwork(res);
+        setSplitPos(0);
+        setAnimReplayKey((k) => k + 1);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to process image.');
       } finally {
@@ -60,8 +68,8 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
       setError('Please upload a JPG, JPEG, PNG, or WebP image.');
       return;
     }
-    if (file.size > 15 * 1024 * 1024) {
-      setError('Please select an image smaller than 15 MB.');
+    if (file.size > 20 * 1024 * 1024) {
+      setError('Please select an image smaller than 20 MB.');
       return;
     }
 
@@ -70,7 +78,6 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
       const url = reader.result as string;
       setSourceUrl(url);
       onImageSelected?.(url);
-      setSplitPos(50);
       runPipeline(url, paletteMode, density);
     };
     reader.onerror = () => setError('Could not read the selected file.');
@@ -81,8 +88,13 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
     const sampleUrl = createSampleHolidayImageDataUrl();
     setSourceUrl(sampleUrl);
     onImageSelected?.(sampleUrl);
-    setSplitPos(50);
     runPipeline(sampleUrl, paletteMode, density);
+  };
+
+  const handleReplayAnim = () => {
+    setSplitPos(0);
+    setAnimDone(false);
+    setAnimReplayKey((k) => k + 1);
   };
 
   const handleRetry = () => {
@@ -94,17 +106,21 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
     setArtwork(null);
     setError(null);
     setProcessing(false);
-    setSplitPos(50);
+    setAnimDone(false);
+    setSplitPos(0);
     if (inputRef.current) inputRef.current.value = '';
   };
 
   const handleDownload = () => {
     if (!artwork) return;
-    const exportCanvas = renderDGArtworkToCanvas(artwork, 1200, true);
+    const exportW = artwork.aspect >= 1 ? 1440 : Math.max(720, Math.round(1440 * artwork.aspect));
+    const exportCanvas = renderDGArtworkToCanvas(artwork, exportW, true);
     const link = document.createElement('a');
-    link.download = `dg-winter-artwork-${paletteMode}.png`;
+    link.download = `dg-animated-text-art-${paletteMode}.png`;
     link.href = exportCanvas.toDataURL('image/png');
     link.click();
+    exportCanvas.width = 0;
+    exportCanvas.height = 0;
   };
 
   if (!open) return null;
@@ -200,52 +216,69 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
             </div>
           )}
 
-          {/* Simple Lightweight Loading Notice */}
+          {/* Analyzing Notice */}
           {processing && (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <p className="font-display text-sm tracking-[0.24em] text-[#E8F5FF] uppercase">
-                Generating D &amp; G Artwork…
+                Analyzing Photo &amp; Extracting Contours…
+              </p>
+              <p className="text-xs text-[#DCE8F5]/65">
+                Preserving proportions, colors, edges &amp; fine facial details
               </p>
             </div>
           )}
 
-          {/* Preview + Before/After Slider */}
+          {/* Animated Text Artwork + Before/After Slider */}
           {!processing && artwork && (
             <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#DCE8F5]/70">
-                <span>Drag the slider to compare original and D/G artwork</span>
-                <span>{artwork.glyphs.length.toLocaleString()} D/G characters</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#DCE8F5]/75">
+                <span>
+                  {animDone
+                    ? 'Drag slider to compare original photo vs. D & G text artwork'
+                    : 'Assembling D & G characters from your image…'}
+                </span>
+                <span>
+                  {artwork.cols}×{artwork.rows} • {artwork.glyphs.length.toLocaleString()} D/G chars
+                </span>
               </div>
 
-              <div className="relative h-[46vh] min-h-[280px] max-h-[480px] w-full overflow-hidden rounded-2xl border border-[#BAE6FD]/28 bg-[#071422]">
+              <div className="relative h-[46vh] min-h-[280px] max-h-[500px] w-full overflow-hidden rounded-2xl border border-[#BAE6FD]/28 bg-[#071422]">
                 <div className="relative flex h-full w-full items-center justify-center overflow-hidden select-none">
-                  <img
-                    src={artwork.previewDataUrl}
-                    alt="Generated DG Typography Artwork"
-                    className="h-full w-full object-contain"
-                    draggable={false}
+                  {/* Live animated D & G text artwork reconstruction */}
+                  <AnimatedTextArtwork
+                    artwork={artwork}
+                    replayKey={animReplayKey}
+                    onComplete={() => {
+                      setAnimDone(true);
+                      setSplitPos((prev) => (prev === 0 ? 0 : prev));
+                    }}
                   />
 
-                  <div
-                    className="pointer-events-none absolute inset-0 overflow-hidden"
-                    style={{ clipPath: `inset(0 ${100 - splitPos}% 0 0)` }}
-                  >
-                    <img
-                      src={artwork.originalDataUrl}
-                      alt="Original uploaded preview"
-                      className="h-full w-full object-contain"
-                      draggable={false}
-                    />
-                  </div>
-
-                  <div
-                    className="pointer-events-none absolute inset-y-0 w-[2px] bg-[#E8F5FF]"
-                    style={{ left: `${splitPos}%` }}
-                  >
-                    <div className="absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#E8F5FF] bg-[#0E2740]/90 text-[10px] font-semibold text-[#E8F5FF]">
-                      ↔
+                  {/* Unmodified original photo revealed smoothly via before/after slider */}
+                  {splitPos > 0.5 && (
+                    <div
+                      className="pointer-events-none absolute inset-0 overflow-hidden"
+                      style={{ clipPath: `inset(0 ${100 - splitPos}% 0 0)` }}
+                    >
+                      <img
+                        src={artwork.originalDataUrl}
+                        alt="Original uploaded preview"
+                        className="h-full w-full object-contain"
+                        draggable={false}
+                      />
                     </div>
-                  </div>
+                  )}
+
+                  {splitPos > 0.5 && (
+                    <div
+                      className="pointer-events-none absolute inset-y-0 w-[2px] bg-[#E8F5FF]"
+                      style={{ left: `${splitPos}%` }}
+                    >
+                      <div className="absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#E8F5FF] bg-[#0E2740]/90 text-[10px] font-semibold text-[#E8F5FF]">
+                        ↔
+                      </div>
+                    </div>
+                  )}
 
                   <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-[#071422]/75 px-2.5 py-1 text-[10px] tracking-[0.2em] text-[#F5FAFF]/90 uppercase">
                     Original
@@ -309,23 +342,25 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
                 <div className="flex flex-wrap items-center justify-end gap-2 lg:col-span-4">
                   <button
                     type="button"
-                    onClick={handleRetry}
-                    className="flex h-9 items-center gap-1.5 rounded-full border border-[#BAE6FD]/35 px-3.5 text-[11px] tracking-[0.15em] text-[#F5FAFF]/85 uppercase transition hover:border-[#BAE6FD]"
+                    onClick={handleReplayAnim}
+                    className="flex h-9 items-center gap-1.5 rounded-full border border-[#BAE6FD]/35 px-3 text-[11px] tracking-[0.12em] text-[#F5FAFF]/85 uppercase transition hover:border-[#BAE6FD]"
+                    title="Replay assembly animation"
                   >
-                    <RotateCcw className="h-3.5 w-3.5 text-[#7DD3FC]" />
-                    Retry
+                    <Play className="h-3.5 w-3.5 text-[#7DD3FC]" />
+                    Replay
                   </button>
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="flex h-9 items-center rounded-full border border-white/18 px-3.5 text-[11px] tracking-[0.15em] text-[#DCE8F5]/75 uppercase transition hover:text-white"
+                    className="flex h-9 items-center gap-1 rounded-full border border-white/18 px-3 text-[11px] tracking-[0.12em] text-[#DCE8F5]/75 uppercase transition hover:text-white"
                   >
-                    New Photo
+                    <RotateCcw className="h-3 w-3" />
+                    New
                   </button>
                   <button
                     type="button"
                     onClick={handleDownload}
-                    className="flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7DD3FC] to-[#E8F5FF] px-4 text-[11px] font-semibold tracking-[0.15em] text-[#071422] uppercase transition hover:brightness-110"
+                    className="flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7DD3FC] to-[#E8F5FF] px-4 text-[11px] font-semibold tracking-[0.14em] text-[#071422] uppercase transition hover:brightness-110"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Download

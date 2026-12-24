@@ -644,6 +644,10 @@ export function createFinaleImageScene(
     sampleCanvas.height = rows;
     const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
+    ctx.fillStyle = '#071422';
+    ctx.fillRect(0, 0, cols, rows);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, cols, rows);
     const rgba = ctx.getImageData(0, 0, cols, rows).data;
     sampleCanvas.width = 0;
@@ -728,8 +732,8 @@ export function createFinaleImageScene(
 
     isTeamMode = teamDefault;
     aspect = Math.max(
-      0.45,
-      Math.min(2.2, (img.naturalWidth || img.width) / Math.max(1, img.naturalHeight || img.height))
+      0.3,
+      Math.min(3.2, (img.naturalWidth || img.width) / Math.max(1, img.naturalHeight || img.height))
     );
     const { w: worldW, h: worldH } = updateWorldDimensions();
 
