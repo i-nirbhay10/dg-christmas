@@ -1,0 +1,309 @@
+import * as THREE from 'three';
+import { DG_COLORS } from '@/config/experience';
+import {
+  GiftTrajectory,
+  evaluateGiftPosition,
+} from '@/engine/ParticlePhysics';
+import { ATLAS_GRID_COLS, ATLAS_GRID_ROWS } from '@/engine/TypographyGenerator';
+import { createSeededRandom, hexToRgb, lerpRgb } from '@/utils/particleSampler';
+import particleVert from '@/shaders/particle.vert';
+import particleFrag from '@/shaders/particle.frag';
+
+export interface GiftSceneHandle {
+  group: THREE.Group;
+  update: (
+    globalTime: number,
+    progress: number,
+    visibility: number,
+    reducedMotion: boolean,
+    onGiftExplode?: (giftIndex: number) => void
+  ) => void;
+  setParallax: (x: number, y: number) => void;
+  resetEvents: () => void;
+  dispose: () => void;
+}
+
+interface GiftParticleUnit {
+  giftIndex: number;
+  lx: number;
+  ly: number;
+  lz: number;
+  dx: number;
+  dy: number;
+  dz: number;
+  r: number;
+  g: number;
+  b: number;
+  scale: number;
+  glyph: number;
+  seed: number;
+}
+
+// Gift tosses expressed as natural normalized progress fractions (0..1) along Santa's Bezier flight
+export const GIFT_TRAJECTORIES: GiftTrajectory[] = [
+  {
+    tossTime: 0.24,
+    duration: 0.24,
+    startPos: new THREE.Vector3(-6.4, 2.35, 0.1),
+    peakOffset: new THREE.Vector3(0.55, 1.35, 0.3),
+    landPos: new THREE.Vector3(-3.8, -2.55, 0.55),
+    colorHex: DG_COLORS.redBright,
+    ribbonHex: DG_COLORS.snow,
+    seed: 1,
+  },
+  {
+    tossTime: 0.44,
+    duration: 0.24,
+    startPos: new THREE.Vector3(-1.4, 2.65, 0.1),
+    peakOffset: new THREE.Vector3(0.45, 1.25, -0.15),
+    landPos: new THREE.Vector3(0.4, -2.35, 0.45),
+    colorHex: DG_COLORS.iceBlue,
+    ribbonHex: DG_COLORS.snow,
+    seed: 2,
+  },
+  {
+    tossTime: 0.62,
+    duration: 0.22,
+    startPos: new THREE.Vector3(3.1, 2.55, 0.05),
+    peakOffset: new THREE.Vector3(0.4, 1.15, 0.25),
+    landPos: new THREE.Vector3(4.55, -2.4, 0.5),
+    colorHex: DG_COLORS.borealisTeal,
+    ribbonHex: DG_COLORS.glacierCyan,
+    seed: 3,
+  },
+];
+
+/**
+ * GiftScene: Constructs 3D tumbling gift boxes made strictly of D & G letters + ribbons & bows,
+ * falling gracefully from Santa's sleigh and exploding into golden stardust fountains.
+ */
+export function createGiftScene(atlasTexture: THREE.Texture): GiftSceneHandle {
+  const units: GiftParticleUnit[] = [];
+  const rng = createSeededRandom(4400);
+
+  const halfSize = 0.46;
+  for (let gIdx = 0; gIdx < GIFT_TRAJECTORIES.length; gIdx++) {
+    const gt = GIFT_TRAJECTORIES[gIdx];
+    const boxCol = hexToRgb(gt.colorHex);
+    const ribCol = hexToRgb(gt.ribbonHex);
+
+    // 6 cube faces sampled cleanly as D/G grids
+    const steps = 6;
+    for (let face = 0; face < 6; face++) {
+      for (let u = 0; u < steps; u++) {
+        for (let v = 0; v < steps; v++) {
+          const fu = (u / (steps - 1) - 0.5) * 2 * halfSize;
+          const fv = (v / (steps - 1) - 0.5) * 2 * halfSize;
+          let lx = 0, ly = 0, lz = 0;
+          if (face === 0) { lx = fu; ly = fv; lz = halfSize; }
+          else if (face === 1) { lx = fu; ly = fv; lz = -halfSize; }
+          else if (face === 2) { lx = halfSize; ly = fv; lz = fu; }
+          else if (face === 3) { lx = -halfSize; ly = fv; lz = fu; }
+          else if (face === 4) { lx = fu; ly = halfSize; lz = fv; }
+          else { lx = fu; ly = -halfSize; lz = fv; }
+
+          const isRibbon = Math.abs(fu) < 0.13 || Math.abs(fv) < 0.13;
+          const rgb = isRibbon ? ribCol : lerpRgb(boxCol, ribCol, rng() * 0.18);
+          const dir = new THREE.Vector3(lx, ly, lz).normalize();
+          const speed = 1.6 + rng() * 3.1;
+
+          units.push({
+            giftIndex: gIdx,
+            lx,
+            ly,
+            lz,
+            dx: dir.x * speed + (rng() - 0.5) * 1.4,
+            dy: dir.y * speed + 1.2 + rng() * 2.2,
+            dz: dir.z * speed + (rng() - 0.5) * 1.4,
+            r: rgb[0],
+            g: rgb[1],
+            b: rgb[2],
+            scale: isRibbon ? 0.165 : 0.145,
+            glyph: (u + v + face) % 2 === 0 ? 0 : 1,
+            seed: rng(),
+          });
+        }
+      }
+    }
+
+    // Top looped bow built from D/G petals
+    for (let b = 0; b < 32; b++) {
+      const a = (b / 32) * Math.PI * 2;
+      const lobe = Math.abs(Math.cos(a * 2));
+      const lx = Math.cos(a) * (0.14 + lobe * 0.24);
+      const lz = Math.sin(a) * (0.1 + lobe * 0.14);
+      const ly = halfSize + 0.12 + lobe * 0.22;
+      units.push({
+        giftIndex: gIdx,
+        lx,
+        ly,
+        lz,
+        dx: Math.cos(a) * (2.2 + rng() * 1.8),
+        dy: 2.4 + rng() * 2.2,
+        dz: Math.sin(a) * (1.8 + rng() * 1.5),
+        r: ribCol[0],
+        g: ribCol[1],
+        b: ribCol[2],
+        scale: 0.16,
+        glyph: b % 4 === 0 ? 7 : b % 2 === 0 ? 0 : 1,
+        seed: rng(),
+      });
+    }
+  }
+
+  const count = units.length;
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.getAttribute('position'));
+  geo.setAttribute('uv', quad.getAttribute('uv'));
+  geo.instanceCount = count;
+  quad.dispose();
+
+  const posArr = new Float32Array(count * 3);
+  const colArr = new Float32Array(count * 3);
+  const metaArr = new Float32Array(count * 4);
+  const seedArr = new Float32Array(count * 4);
+
+  for (let i = 0; i < count; i++) {
+    const u = units[i];
+    colArr[i * 3] = u.r;
+    colArr[i * 3 + 1] = u.g;
+    colArr[i * 3 + 2] = u.b;
+    metaArr[i * 4] = u.scale;
+    metaArr[i * 4 + 1] = 0;
+    metaArr[i * 4 + 2] = 0;
+    metaArr[i * 4 + 3] = u.glyph;
+    seedArr[i * 4] = u.seed;
+    seedArr[i * 4 + 1] = u.seed;
+    seedArr[i * 4 + 2] = 0.9;
+    seedArr[i * 4 + 3] = 1;
+  }
+
+  const posAttr = new THREE.InstancedBufferAttribute(posArr, 3);
+  posAttr.setUsage(THREE.DynamicDrawUsage);
+  const metaAttr = new THREE.InstancedBufferAttribute(metaArr, 4);
+  metaAttr.setUsage(THREE.DynamicDrawUsage);
+
+  geo.setAttribute('aPosA', posAttr);
+  geo.setAttribute('aPosB', posAttr);
+  geo.setAttribute('aColorA', new THREE.InstancedBufferAttribute(colArr, 3));
+  geo.setAttribute('aColorB', new THREE.InstancedBufferAttribute(colArr, 3));
+  geo.setAttribute('aMetaA', metaAttr);
+  geo.setAttribute('aMetaB', metaAttr);
+  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seedArr, 4));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 60);
+
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: particleVert,
+    fragmentShader: particleFrag,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uAtlas: { value: atlasTexture },
+      uAtlasGrid: { value: new THREE.Vector2(ATLAS_GRID_COLS, ATLAS_GRID_ROWS) },
+      uTime: { value: 0 },
+      uMorph: { value: 0 },
+      uMorphSpread: { value: 0 },
+      uSwirlAmp: { value: 0 },
+      uAmbientAmp: { value: 0.01 },
+      uGlobalAlpha: { value: 1 },
+      uSizeScale: { value: 1.05 },
+      uGlowIntensity: { value: 1.25 },
+      uExplode: { value: 0 },
+      uExplodeCenter: { value: new THREE.Vector3() },
+      uWaveAmp: { value: 0 },
+      uDynamicBlend: { value: 0 },
+      uReducedMotion: { value: 0 },
+      uParallax: { value: new THREE.Vector2(0, 0) },
+      uFogColor: { value: new THREE.Color(DG_COLORS.deepGreen) },
+    },
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+
+  const group = new THREE.Group();
+  group.add(mesh);
+
+  const rotMat = new THREE.Euler();
+  const tmpVec = new THREE.Vector3();
+  const explodedFlags = new Set<number>();
+  const giftPositions = GIFT_TRAJECTORIES.map(() => new THREE.Vector3());
+
+  return {
+    group,
+    resetEvents: () => {
+      explodedFlags.clear();
+    },
+    update: (globalTime, progress, visibility, reducedMotion, onGiftExplode) => {
+      group.visible = visibility > 0.004;
+      if (!group.visible) return;
+
+      const tNorm = Math.max(0, Math.min(1, progress));
+      const states = GIFT_TRAJECTORIES.map((g, idx) => {
+        const pos = giftPositions[idx];
+        const st = evaluateGiftPosition(g, tNorm, pos);
+        // Remap explosion decay cleanly across remaining flight window
+        const elapsedAfterLand = Math.max(0, tNorm - (g.tossTime + g.duration));
+        const customExplodeT = Math.min(1, elapsedAfterLand / 0.22);
+        const exploding = tNorm >= g.tossTime + g.duration && customExplodeT < 1;
+        if (exploding && !explodedFlags.has(idx)) {
+          explodedFlags.add(idx);
+          onGiftExplode?.(idx);
+        } else if (tNorm < g.tossTime + g.duration) {
+          explodedFlags.delete(idx);
+        }
+        return {
+          active: st.active || exploding,
+          progress: st.progress,
+          exploding,
+          explodeProgress: customExplodeT,
+          pos,
+        };
+      });
+
+      for (let i = 0; i < count; i++) {
+        const u = units[i];
+        const st = states[u.giftIndex];
+        if (!st.active) {
+          metaArr[i * 4 + 2] = 0;
+          continue;
+        }
+
+        if (!st.exploding) {
+          const spin = globalTime * (reducedMotion ? 0.5 : 2.1) + u.giftIndex * 1.1;
+          rotMat.set(spin * 0.72, spin, spin * 0.42);
+          tmpVec.set(u.lx, u.ly, u.lz).applyEuler(rotMat);
+          posArr[i * 3] = st.pos.x + tmpVec.x;
+          posArr[i * 3 + 1] = st.pos.y + tmpVec.y;
+          posArr[i * 3 + 2] = st.pos.z + tmpVec.z;
+          metaArr[i * 4] = u.scale * (0.85 + Math.min(0.24, st.progress * 0.24));
+          metaArr[i * 4 + 2] = 0.96 * Math.min(1, st.progress * 5.0);
+        } else {
+          const e = st.explodeProgress;
+          const easeOut = 1 - Math.pow(1 - e, 3);
+          posArr[i * 3] = st.pos.x + u.lx + u.dx * easeOut * (reducedMotion ? 0.45 : 1.0);
+          posArr[i * 3 + 1] = st.pos.y + u.ly + (u.dy * easeOut - 1.9 * e * e) * (reducedMotion ? 0.45 : 1.0);
+          posArr[i * 3 + 2] = st.pos.z + u.lz + u.dz * easeOut * (reducedMotion ? 0.45 : 1.0);
+          metaArr[i * 4] = u.scale * (1.28 - e * 0.52);
+          metaArr[i * 4 + 2] = Math.max(0, Math.pow(1 - e, 1.35) * 1.05);
+        }
+      }
+
+      posAttr.needsUpdate = true;
+      metaAttr.needsUpdate = true;
+      mat.uniforms.uTime.value = globalTime;
+      mat.uniforms.uGlobalAlpha.value = visibility;
+      mat.uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
+    },
+    setParallax: (x, y) => {
+      mat.uniforms.uParallax.value.set(x, y);
+    },
+    dispose: () => {
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}

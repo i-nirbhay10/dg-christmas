@@ -1,0 +1,333 @@
+'use client';
+
+import React, { useState, useRef, useCallback } from 'react';
+import { X, Upload, Download, RotateCcw, Wand2 } from 'lucide-react';
+import {
+  DGArtworkPaletteMode,
+  DGArtworkResult,
+  createSampleHolidayImageDataUrl,
+  processImageToDGArtwork,
+  renderDGArtworkToCanvas,
+} from '@/utils/imageProcessor';
+
+const PALETTE_OPTIONS: Array<{ id: DGArtworkPaletteMode; label: string; swatch: string }> = [
+  { id: 'royal', label: 'Glacial Frost', swatch: 'from-[#1E4D6B] via-[#7DD3FC] to-[#F5FAFF]' },
+  { id: 'gold', label: 'Diamond Ice', swatch: 'from-[#4B82A8] via-[#BAE6FD] to-[#FFFFFF]' },
+  { id: 'festiveColor', label: 'Aurora Color', swatch: 'from-[#5EEAD4] via-[#7DD3FC] to-[#F45B82]' },
+];
+
+interface UploadExperienceProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export function UploadExperience({ open, onClose }: UploadExperienceProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [sourceUrl, setSourceUrl] = useState<string | null>(null);
+  const [artwork, setArtwork] = useState<DGArtworkResult | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const [paletteMode, setPaletteMode] = useState<DGArtworkPaletteMode>('royal');
+  const [density, setDensity] = useState(0.7);
+  const [splitPos, setSplitPos] = useState(50);
+
+  const runPipeline = useCallback(
+    async (dataUrl: string, mode: DGArtworkPaletteMode, densityVal: number) => {
+      setProcessing(true);
+      setError(null);
+      try {
+        const res = await processImageToDGArtwork(dataUrl, {
+          paletteMode: mode,
+          density: densityVal,
+        });
+        setArtwork(res);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to process image.');
+      } finally {
+        setProcessing(false);
+      }
+    },
+    []
+  );
+
+  const handleFile = (file: File | undefined) => {
+    if (!file) return;
+    const valid = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!valid.includes(file.type.toLowerCase())) {
+      setError('Please upload a JPG, JPEG, PNG, or WebP image.');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Please select an image smaller than 15 MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = reader.result as string;
+      setSourceUrl(url);
+      setSplitPos(50);
+      runPipeline(url, paletteMode, density);
+    };
+    reader.onerror = () => setError('Could not read the selected file.');
+    reader.readAsDataURL(file);
+  };
+
+  const handleTrySample = () => {
+    const sampleUrl = createSampleHolidayImageDataUrl();
+    setSourceUrl(sampleUrl);
+    setSplitPos(50);
+    runPipeline(sampleUrl, paletteMode, density);
+  };
+
+  const handleRetry = () => {
+    if (sourceUrl) runPipeline(sourceUrl, paletteMode, density);
+  };
+
+  const handleReset = () => {
+    setSourceUrl(null);
+    setArtwork(null);
+    setError(null);
+    setProcessing(false);
+    setSplitPos(50);
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  const handleDownload = () => {
+    if (!artwork) return;
+    const exportCanvas = renderDGArtworkToCanvas(artwork, 1200, true);
+    const link = document.createElement('a');
+    link.download = `dg-winter-artwork-${paletteMode}.png`;
+    link.href = exportCanvas.toDataURL('image/png');
+    link.click();
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071422]/85 p-3 sm:p-6">
+      <div className="glass-panel dg-scroll relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#BAE6FD]/22 px-5 py-4 sm:px-7">
+          <div>
+            <p className="font-display text-[10px] tracking-[0.3em] text-[#BAE6FD] uppercase">
+              DG Frost Studio
+            </p>
+            <h2 className="font-display text-lg sm:text-xl tracking-wide text-[#F5FAFF]">
+              Photo to D &amp; G Typography Art
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close studio"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#BAE6FD]/30 text-[#F5FAFF]/80 transition hover:border-[#F5FAFF] hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="dg-scroll flex-1 overflow-y-auto p-5 sm:p-7">
+          {error && (
+            <div className="mb-4 rounded-xl border border-[#F45B82]/65 bg-[#C82A55]/20 px-4 py-2.5 text-xs text-[#F5FAFF]">
+              {error}
+            </div>
+          )}
+
+          {/* Upload Dropzone */}
+          {!sourceUrl && !processing && (
+            <div className="flex flex-col items-center gap-5">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  handleFile(e.dataTransfer.files?.[0]);
+                }}
+                onClick={() => inputRef.current?.click()}
+                className={`flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-14 text-center transition ${
+                  dragging
+                    ? 'border-[#F5FAFF] bg-[#7DD3FC]/15'
+                    : 'border-[#BAE6FD]/38 bg-[#0E2740]/45 hover:border-[#BAE6FD]/80 hover:bg-[#0E2740]/65'
+                }`}
+              >
+                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#BAE6FD]/40 bg-[#7DD3FC]/12">
+                  <Upload className="h-6 w-6 text-[#BAE6FD]" />
+                </div>
+                <p className="font-display text-base sm:text-lg tracking-wider text-[#F5FAFF]">
+                  Drop your photo here or click to browse
+                </p>
+                <p className="mt-2 max-w-md text-xs leading-relaxed text-[#DCE8F5]/75">
+                  Fast, lightweight Canvas processing converts your image into glowing{' '}
+                  <strong className="text-white">D</strong> and{' '}
+                  <strong className="text-white">G</strong> characters right in your browser.
+                </p>
+                <p className="mt-3 text-[10px] tracking-[0.25em] text-[#BAE6FD]/85 uppercase">
+                  JPG • JPEG • PNG • WebP
+                </p>
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  onChange={(e) => handleFile(e.target.files?.[0])}
+                  className="hidden"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleTrySample}
+                className="flex items-center gap-2 rounded-full border border-[#BAE6FD]/45 bg-[#7DD3FC]/12 px-5 py-2.5 text-xs tracking-[0.2em] text-[#E8F5FF] uppercase transition hover:bg-[#7DD3FC]/22"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                Try With Winter Sample
+              </button>
+            </div>
+          )}
+
+          {/* Simple Lightweight Loading Notice */}
+          {processing && (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <p className="font-display text-sm tracking-[0.24em] text-[#E8F5FF] uppercase">
+                Generating D &amp; G Artwork…
+              </p>
+            </div>
+          )}
+
+          {/* Preview + Before/After Slider */}
+          {!processing && artwork && (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#DCE8F5]/70">
+                <span>Drag the slider to compare original and D/G artwork</span>
+                <span>{artwork.glyphs.length.toLocaleString()} D/G characters</span>
+              </div>
+
+              <div className="relative h-[46vh] min-h-[280px] max-h-[480px] w-full overflow-hidden rounded-2xl border border-[#BAE6FD]/28 bg-[#071422]">
+                <div className="relative flex h-full w-full items-center justify-center overflow-hidden select-none">
+                  <img
+                    src={artwork.previewDataUrl}
+                    alt="Generated DG Typography Artwork"
+                    className="h-full w-full object-contain"
+                    draggable={false}
+                  />
+
+                  <div
+                    className="pointer-events-none absolute inset-0 overflow-hidden"
+                    style={{ clipPath: `inset(0 ${100 - splitPos}% 0 0)` }}
+                  >
+                    <img
+                      src={artwork.originalDataUrl}
+                      alt="Original uploaded preview"
+                      className="h-full w-full object-contain"
+                      draggable={false}
+                    />
+                  </div>
+
+                  <div
+                    className="pointer-events-none absolute inset-y-0 w-[2px] bg-[#E8F5FF]"
+                    style={{ left: `${splitPos}%` }}
+                  >
+                    <div className="absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#E8F5FF] bg-[#0E2740]/90 text-[10px] font-semibold text-[#E8F5FF]">
+                      ↔
+                    </div>
+                  </div>
+
+                  <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-[#071422]/75 px-2.5 py-1 text-[10px] tracking-[0.2em] text-[#F5FAFF]/90 uppercase">
+                    Original
+                  </span>
+                  <span className="pointer-events-none absolute right-3 top-3 rounded-full border border-[#BAE6FD]/35 bg-[#0E2740]/85 px-2.5 py-1 text-[10px] tracking-[0.2em] text-[#BAE6FD] uppercase">
+                    DG Art
+                  </span>
+
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={splitPos}
+                    onChange={(e) => setSplitPos(parseFloat(e.target.value))}
+                    aria-label="Before and after comparison slider"
+                    className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+                  />
+                </div>
+              </div>
+
+              {/* Controls */}
+              <div className="grid gap-4 rounded-2xl border border-[#BAE6FD]/20 bg-[#071422]/45 p-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
+                <div className="flex flex-wrap items-center gap-2 lg:col-span-5">
+                  {PALETTE_OPTIONS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setPaletteMode(p.id);
+                        if (sourceUrl) runPipeline(sourceUrl, p.id, density);
+                      }}
+                      className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] transition ${
+                        paletteMode === p.id
+                          ? 'border-[#BAE6FD] bg-[#7DD3FC]/20 text-white'
+                          : 'border-white/14 text-[#DCE8F5]/80 hover:border-[#BAE6FD]/45'
+                      }`}
+                    >
+                      <span className={`h-2.5 w-2.5 rounded-full bg-gradient-to-br ${p.swatch}`} />
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-3 lg:col-span-3">
+                  <span className="shrink-0 text-[10px] tracking-[0.2em] text-[#DCE8F5]/65 uppercase">
+                    Detail
+                  </span>
+                  <input
+                    type="range"
+                    min={0.35}
+                    max={1}
+                    step={0.05}
+                    value={density}
+                    onChange={(e) => setDensity(parseFloat(e.target.value))}
+                    onPointerUp={handleRetry}
+                    aria-label="Artwork detail density"
+                    className="dg-range w-full"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 lg:col-span-4">
+                  <button
+                    type="button"
+                    onClick={handleRetry}
+                    className="flex h-9 items-center gap-1.5 rounded-full border border-[#BAE6FD]/35 px-3.5 text-[11px] tracking-[0.15em] text-[#F5FAFF]/85 uppercase transition hover:border-[#BAE6FD]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-[#7DD3FC]" />
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="flex h-9 items-center rounded-full border border-white/18 px-3.5 text-[11px] tracking-[0.15em] text-[#DCE8F5]/75 uppercase transition hover:text-white"
+                  >
+                    New Photo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownload}
+                    className="flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7DD3FC] to-[#E8F5FF] px-4 text-[11px] font-semibold tracking-[0.15em] text-[#071422] uppercase transition hover:brightness-110"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
