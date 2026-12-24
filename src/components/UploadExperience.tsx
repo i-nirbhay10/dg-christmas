@@ -119,7 +119,7 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
               DG Frost Studio
             </p>
             <h2 className="font-display text-lg sm:text-xl tracking-wide text-[#F5FAFF]">
-              Photo to D &amp; G Typography Art
+              Turn Your Photo into Art
             </h2>
           </div>
           <button
@@ -165,15 +165,20 @@ export function UploadExperience({ open, onClose, onImageSelected }: UploadExper
                   <Upload className="h-6 w-6 text-[#BAE6FD]" />
                 </div>
                 <p className="font-display text-base sm:text-lg tracking-wider text-[#F5FAFF]">
-                  Drop your photo here or click to browse
+                  Transform any photo into glowing D &amp; G artwork
                 </p>
-                <p className="mt-2 max-w-md text-xs leading-relaxed text-[#DCE8F5]/75">
-                  Fast, lightweight Canvas processing converts your image into glowing{' '}
-                  <strong className="text-white">D</strong> and{' '}
-                  <strong className="text-white">G</strong> characters right in your browser.
+                <p className="mt-2 max-w-md text-xs leading-relaxed text-[#DCE8F5]/78">
+                  Upload a portrait, family moment, or holiday snapshot to recreate it from
+                  luminous <strong className="text-white">D</strong> and{' '}
+                  <strong className="text-white">G</strong> characters — compare before &amp; after
+                  and download instantly.
                 </p>
-                <p className="mt-3 text-[10px] tracking-[0.25em] text-[#BAE6FD]/85 uppercase">
-                  JPG • JPEG • PNG • WebP
+                <span className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#7DD3FC] to-[#E8F5FF] px-5 py-2.5 text-[11px] font-semibold tracking-[0.18em] text-[#071422] uppercase shadow-[0_0_24px_rgba(125,211,252,0.34)] transition hover:brightness-110">
+                  <Upload className="h-3.5 w-3.5" />
+                  Turn Your Photo into Art
+                </span>
+                <p className="mt-4 text-[10px] tracking-[0.25em] text-[#BAE6FD]/85 uppercase">
+                  JPG • JPEG • PNG • WebP • 100% Private In Browser
                 </p>
                 <input
                   ref={inputRef}

@@ -7,7 +7,7 @@ import { SceneManager, StoryUIState } from './SceneManager';
 import { ExperienceControls } from './ExperienceControls';
 import { UploadExperience } from './UploadExperience';
 import { audioManager } from '@/utils/audioManager';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Wand2, ArrowRight } from 'lucide-react';
 
 export function ChristmasExperience() {
   const [entered, setEntered] = useState(false);
@@ -232,29 +232,37 @@ export function ChristmasExperience() {
         />
       )}
 
-      {/* Subtle Cinematic Caption + Quick Photo Swap once Finale D/G Artwork completes */}
+      {/* Featured Photo-to-Art Callout once DG Team / Finale Image completes */}
       <AnimatePresence>
         {showFinaleCaption && (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 1.0 }}
-            className="pointer-events-none fixed inset-x-0 bottom-5 sm:bottom-7 z-15 flex flex-col items-center gap-2 px-6 text-center"
+            transition={{ duration: 0.9 }}
+            className="pointer-events-none fixed inset-x-0 bottom-4 sm:bottom-6 z-15 flex justify-center px-4 sm:px-6"
           >
-            <p className="font-display text-xs sm:text-sm tracking-[0.28em] text-[#E8F5FF] frost-glow-text uppercase">
-              Written in Thousands of D &amp; G Characters
-            </p>
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
-              <p className="font-editorial text-base sm:text-lg italic text-[#BAE6FD]/85">
-                {EXPERIENCE_CONFIG.tagline}
-              </p>
+            <div className="pointer-events-auto glass-panel flex w-full max-w-lg flex-col items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-center sm:flex-row sm:px-5 sm:text-left">
+              <div className="flex items-center gap-3">
+                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#BAE6FD]/45 bg-[#7DD3FC]/15 sm:flex">
+                  <Wand2 className="h-4 w-4 text-[#BAE6FD]" />
+                </div>
+                <div>
+                  <p className="font-display text-xs sm:text-sm font-medium tracking-[0.14em] text-[#F5FAFF] uppercase">
+                    Turn Your Photo into Art
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-[#DCE8F5]/78">
+                    Transform any photo into glowing D &amp; G winter artwork in seconds.
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setUploadOpen(true)}
-                className="glass-pill rounded-full px-3.5 py-1 text-[10px] tracking-[0.2em] text-[#E8F5FF] uppercase transition hover:border-[#BAE6FD]/70 hover:text-white"
+                className="group/fin shrink-0 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#7DD3FC] to-[#E8F5FF] px-4 py-2 text-[10px] sm:text-[11px] font-semibold tracking-[0.16em] text-[#071422] uppercase shadow-[0_0_22px_rgba(125,211,252,0.38)] transition hover:brightness-110 active:scale-[0.98]"
               >
-                Try Your Photo
+                <span>Try It Yourself</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/fin:translate-x-0.5" />
               </button>
             </div>
           </motion.div>

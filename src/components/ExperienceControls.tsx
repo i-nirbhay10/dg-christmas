@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { RotateCcw, Upload, UserPen, Check, X } from 'lucide-react';
+import { RotateCcw, Wand2, UserPen, Check, X } from 'lucide-react';
 import { EXPERIENCE_CONFIG, SCENES, StoryChapterId } from '@/config/experience';
 import { AudioController } from './AudioController';
 
@@ -132,11 +132,12 @@ export function ExperienceControls({
         <button
           type="button"
           onClick={onOpenUpload}
-          className="glass-pill flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-medium tracking-[0.18em] text-[#F5FAFF]/90 uppercase transition hover:border-[#BAE6FD]/60 hover:text-white"
+          aria-label="Turn your photo into art"
+          className="flex h-9 items-center gap-1.5 rounded-full border border-[#BAE6FD]/70 bg-gradient-to-r from-[#7DD3FC]/28 via-[#BAE6FD]/30 to-[#E8F5FF]/24 px-3.5 text-[11px] font-semibold tracking-[0.14em] text-[#F5FAFF] uppercase shadow-[0_0_20px_rgba(125,211,252,0.3)] backdrop-blur-md transition hover:border-white hover:shadow-[0_0_28px_rgba(125,211,252,0.5)] active:scale-[0.98]"
         >
-          <Upload className="h-3.5 w-3.5 text-[#7DD3FC]" />
-          <span className="hidden sm:inline">Photo to DG Art</span>
-          <span className="sm:hidden">Upload</span>
+          <Wand2 className="h-3.5 w-3.5 text-[#E8F5FF]" />
+          <span className="hidden sm:inline">Turn Photo into Art</span>
+          <span className="sm:hidden">Photo Art</span>
         </button>
 
         <button

@@ -2,7 +2,7 @@ import { withBasePath, type StoryChapterId } from '@/config/experience';
 
 /**
  * Real-time Audio & Beat Analysis Engine powered by the user's uploaded Christmas MP3
- * (`/audio/christmas-track.mp3`, 256 kbps CBR 44.1 kHz, 38.426 s, looped seamlessly)
+ * (`/audio/christmas-track.mp3`, 256 kbps CBR 44.1 kHz, 131.422 s, looped seamlessly)
  * routed through Web Audio API `AnalyserNode` for live multi-band FFT energy & onset
  * beat detection.
  *
@@ -10,7 +10,7 @@ import { withBasePath, type StoryChapterId } from '@/config/experience';
  * beat-snapped chapter transitions with zero per-frame heap allocations.
  */
 
-export const CHRISTMAS_AUDIO_URL = withBasePath('/audio/christmas-track.mp3');
+export const CHRISTMAS_AUDIO_URL = withBasePath('/audio/christmas-track.mp3?v=2');
 
 export interface AudioFeatures {
   bass: number;        // 0..1 smoothed low-end kick energy (20-180 Hz)
