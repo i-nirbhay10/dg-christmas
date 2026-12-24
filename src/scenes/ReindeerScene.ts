@@ -153,12 +153,12 @@ export function buildReindeerRigParticles(seed = 3030, includeTrail = true): Rig
   const rng = createSeededRandom(seed);
   const out: RiggedParticle[] = [];
 
-  const gold = hexToRgb(DG_COLORS.glacierCyan);
-  const goldBright = hexToRgb(DG_COLORS.snow);
-  const bronzeGold = hexToRgb('#5992BD');
+  const gold = hexToRgb('#D9A043');
+  const goldBright = hexToRgb('#FFE08A');
+  const bronzeGold = hexToRgb('#9B5C26');
   const snow = hexToRgb(DG_COLORS.snow);
-  const warmRed = hexToRgb(DG_COLORS.redBright);
-  const emerald = hexToRgb(DG_COLORS.borealisTeal);
+  const warmRed = hexToRgb('#FF2E43'); // glowing Rudolph ruby nose & crimson harness!
+  const emerald = hexToRgb('#34D678');
 
   // 1) Barrel torso + strong chest + rounded haunches
   sampleEllipse(out, 520, 'torso', 0.08, 0.12, 1.56, 0.66, 0.06, bronzeGold, goldBright, rng, 0.18, 0.62);
@@ -453,7 +453,7 @@ export function createReindeerScene(atlasTexture: THREE.Texture, isMobile = fals
   const gSeed = new Float32Array(groundCount * 4);
   const rng = createSeededRandom(3199);
   const snowRgb = hexToRgb(DG_COLORS.snow);
-  const emeraldRgb = hexToRgb(DG_COLORS.iceBlue);
+  const emeraldRgb = hexToRgb('#7DD3FC');
   for (let i = 0; i < groundCount; i++) {
     const x = (rng() - 0.5) * 28;
     const z = (rng() - 0.5) * 6 - 0.5;

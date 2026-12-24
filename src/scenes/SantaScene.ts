@@ -28,13 +28,13 @@ function buildSantaAndSleigh(): StaticPart[] {
   const rng = createSeededRandom(4040);
   const out: StaticPart[] = [];
 
-  const gold = hexToRgb(DG_COLORS.glacierCyan);
-  const goldBright = hexToRgb(DG_COLORS.snow);
-  const crimson = hexToRgb(DG_COLORS.warmRed);
-  const redBright = hexToRgb(DG_COLORS.redBright);
+  const gold = hexToRgb('#E2B538');
+  const goldBright = hexToRgb('#FFE68C');
+  const crimson = hexToRgb('#C81E2E');
+  const redBright = hexToRgb('#FF3B4E');
   const snow = hexToRgb(DG_COLORS.snow);
-  const peach = hexToRgb('#F6D8CC');
-  const emerald = hexToRgb(DG_COLORS.borealisTeal);
+  const peach = hexToRgb('#F8C8A8');
+  const emerald = hexToRgb('#1EC76B');
 
   const pushPt = (
     x: number,
@@ -199,9 +199,9 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
   const metaArr = new Float32Array(totalCount * 4);
   const seedArr = new Float32Array(totalCount * 4);
 
-  const goldBright = hexToRgb(DG_COLORS.snow);
-  const snow = hexToRgb(DG_COLORS.glacierCyan);
-  const emerald = hexToRgb(DG_COLORS.borealisTeal);
+  const goldBright = hexToRgb('#FFE68C');
+  const snow = hexToRgb(DG_COLORS.snow);
+  const emerald = hexToRgb('#34D678');
   const rng = createSeededRandom(4242);
 
   let cursor = 0;

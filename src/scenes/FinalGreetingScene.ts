@@ -20,12 +20,12 @@ export function buildFinalGreetingFormation(targetCount: number): FormationData 
   const rng = createSeededRandom(6060);
   const pts: DGParticlePoint[] = [];
 
-  const emerald = hexToRgb('#2A6F97');
-  const emeraldBright = hexToRgb(DG_COLORS.iceBlue);
-  const deepPine = hexToRgb('#163E5E');
-  const gold = hexToRgb(DG_COLORS.glacierCyan);
-  const goldBright = hexToRgb(DG_COLORS.snow);
-  const red = hexToRgb(DG_COLORS.redBright);
+  const emerald = hexToRgb('#168F4D');
+  const emeraldBright = hexToRgb('#34D678');
+  const deepPine = hexToRgb('#0C4D2B');
+  const gold = hexToRgb('#E2B538');
+  const goldBright = hexToRgb('#FFE68C');
+  const red = hexToRgb('#FF384C');
   const snow = hexToRgb(DG_COLORS.snow);
 
   const crestY = 2.08;
@@ -39,7 +39,7 @@ export function buildFinalGreetingFormation(targetCount: number): FormationData 
     worldWidth: 4.1,
     worldHeight: 2.35,
     font: '700 165px "Cinzel", Georgia, serif',
-    colorHex: DG_COLORS.goldBright,
+    colorHex: '#FFE68C',
     step: 2,
     depthThickness: 0.25,
     defaultScale: 0.145,

@@ -49,8 +49,8 @@ export const GIFT_TRAJECTORIES: GiftTrajectory[] = [
     startPos: new THREE.Vector3(-6.4, 2.35, 0.1),
     peakOffset: new THREE.Vector3(0.55, 1.35, 0.3),
     landPos: new THREE.Vector3(-3.8, -2.55, 0.55),
-    colorHex: DG_COLORS.redBright,
-    ribbonHex: DG_COLORS.snow,
+    colorHex: '#FF384C', // ruby red box + gold ribbon
+    ribbonHex: '#FFE478',
     seed: 1,
   },
   {
@@ -59,8 +59,8 @@ export const GIFT_TRAJECTORIES: GiftTrajectory[] = [
     startPos: new THREE.Vector3(-1.4, 2.65, 0.1),
     peakOffset: new THREE.Vector3(0.45, 1.25, -0.15),
     landPos: new THREE.Vector3(0.4, -2.35, 0.45),
-    colorHex: DG_COLORS.iceBlue,
-    ribbonHex: DG_COLORS.snow,
+    colorHex: '#1FD170', // emerald green box + gold ribbon
+    ribbonHex: '#FFE478',
     seed: 2,
   },
   {
@@ -69,8 +69,8 @@ export const GIFT_TRAJECTORIES: GiftTrajectory[] = [
     startPos: new THREE.Vector3(3.1, 2.55, 0.05),
     peakOffset: new THREE.Vector3(0.4, 1.15, 0.25),
     landPos: new THREE.Vector3(4.55, -2.4, 0.5),
-    colorHex: DG_COLORS.borealisTeal,
-    ribbonHex: DG_COLORS.glacierCyan,
+    colorHex: '#F2C144', // gleaming gold box + crimson ribbon
+    ribbonHex: '#FF3B4E',
     seed: 3,
   },
 ];

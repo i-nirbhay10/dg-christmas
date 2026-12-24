@@ -26,8 +26,8 @@ function addOrbitRings(
   centerY: number,
   rng: () => number
 ) {
-  const gold = hexToRgb(DG_COLORS.glacierCyan);
-  const emerald = hexToRgb(DG_COLORS.borealisTeal);
+  const gold = hexToRgb('#FFE082');
+  const emerald = hexToRgb('#5CE1E6');
   for (let i = 0; i < count; i++) {
     const ring = i % 2;
     const a = (i / count) * Math.PI * 2 * (ring === 0 ? 1 : 2);
@@ -59,12 +59,12 @@ function addOrbitRings(
  * Bell -> 6-fold Snowflake -> Candy Cane -> Royal Ornament Star.
  */
 export function buildMagicWaveFormations(targetCount: number): MagicWaveFormations {
-  const gold = hexToRgb(DG_COLORS.iceBlue);
-  const goldBright = hexToRgb(DG_COLORS.snow);
-  const emerald = hexToRgb(DG_COLORS.borealisTeal);
+  const gold = hexToRgb('#E2B538');
+  const goldBright = hexToRgb('#FFE68C');
+  const emerald = hexToRgb('#1EC76B');
   const snow = hexToRgb(DG_COLORS.snow);
-  const red = hexToRgb(DG_COLORS.redBright);
-  const deepRed = hexToRgb(DG_COLORS.warmRed);
+  const red = hexToRgb('#FF384C');
+  const deepRed = hexToRgb('#BD1B2B');
 
   const heroBudget = Math.floor(targetCount * 0.84);
   const ringBudget = targetCount - heroBudget;
@@ -189,7 +189,7 @@ export function buildMagicWaveFormations(targetCount: number): MagicWaveFormatio
     const y = centerY + lx * sn + ly * cs;
     const z = (snowRng() - 0.5) * 0.32;
     const tip = Math.min(1, Math.hypot(lx, ly) / 3.35);
-    const rgb = tip > 0.75 ? goldBright : lerpRgb(snow, emerald, tip * 0.32);
+    const rgb = tip > 0.78 ? hexToRgb('#BAE6FD') : lerpRgb(snow, hexToRgb('#7DD3FC'), tip * 0.42);
 
     snowPts.push({
       x,

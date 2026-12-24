@@ -19,15 +19,15 @@ export function buildChristmasTreeFormation(targetCount: number): FormationData 
   const rng = createSeededRandom(2024);
   const pts: DGParticlePoint[] = [];
 
-  const deepPine = hexToRgb('#163B59');
-  const emerald = hexToRgb('#2A6F97');
-  const emeraldBright = hexToRgb(DG_COLORS.iceBlue);
-  const gold = hexToRgb(DG_COLORS.glacierCyan);
-  const goldBright = hexToRgb(DG_COLORS.snow);
-  const warmRed = hexToRgb(DG_COLORS.warmRed);
-  const redBright = hexToRgb(DG_COLORS.redBright);
+  const deepPine = hexToRgb('#0D4F2E');
+  const emerald = hexToRgb('#168F4D');
+  const emeraldBright = hexToRgb('#34D678');
+  const gold = hexToRgb('#E2B538');
+  const goldBright = hexToRgb('#FFE68C');
+  const warmRed = hexToRgb('#C81E2E');
+  const redBright = hexToRgb('#FF404E');
   const snow = hexToRgb(DG_COLORS.snow);
-  const trunkGold = hexToRgb('#567794');
+  const trunkGold = hexToRgb('#8C5A2B');
 
   const baseY = -3.65;
   const topY = 4.0;
@@ -65,13 +65,16 @@ export function buildChristmasTreeFormation(targetCount: number): FormationData 
 
     // Color: deep emerald core -> bright emerald bough tips -> frosted snow & fairy sparkles
     const tipAmt = radialShell * (1 - localH * 0.5);
-    const isSnowTip = localH < 0.28 && radialShell > 0.8 && rng() > 0.32;
-    const isFairyLight = radialShell > 0.9 && rng() > 0.93;
+    const isSnowTip = localH < 0.22 && radialShell > 0.84 && rng() > 0.42;
+    const isFairyLight = radialShell > 0.88 && rng() > 0.915;
 
     let rgb = lerpRgb(deepPine, emerald, Math.min(1, tipAmt * 1.15));
-    if (tipAmt > 0.7) rgb = lerpRgb(rgb, emeraldBright, (tipAmt - 0.7) * 2.2);
-    if (isSnowTip) rgb = lerpRgb(snow, gold, 0.2);
-    if (isFairyLight) rgb = rng() > 0.28 ? goldBright : redBright;
+    if (tipAmt > 0.72) rgb = lerpRgb(rgb, emeraldBright, (tipAmt - 0.72) * 1.9);
+    if (isSnowTip) rgb = lerpRgb(snow, gold, 0.12);
+    if (isFairyLight) {
+      const fPick = rng();
+      rgb = fPick < 0.45 ? goldBright : fPick < 0.78 ? redBright : hexToRgb('#67E8F9');
+    }
 
     pts.push({
       x,
@@ -116,7 +119,7 @@ export function buildChristmasTreeFormation(targetCount: number): FormationData 
   // 3) 34 Ornate Christmas Baubles clustered strictly from tiny D & G letters!
   const baubleCount = 34;
   const perBauble = Math.max(8, Math.floor(ornamentBudget / baubleCount));
-  const baublePalette = [snow, emeraldBright, warmRed, redBright, hexToRgb(DG_COLORS.borealisTeal)];
+  const baublePalette = [redBright, goldBright, warmRed, snow, hexToRgb('#38BDF8'), emeraldBright];
   for (let b = 0; b < baubleCount; b++) {
     const t = 0.06 + (b / baubleCount) * 0.78;
     const goldenAngle = b * 2.3999632;

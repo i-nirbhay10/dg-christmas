@@ -53,9 +53,9 @@ export function createHeroDGObjects(enableExtruded: boolean): HeroDGObjectsHandl
         float glow = exp(-r * r * 3.8);
         float ring = exp(-pow(r - 0.58, 2.0) * 95.0) * (0.45 + 0.25 * sin(uTime * 1.4));
         float ring2 = exp(-pow(r - 0.86, 2.0) * 140.0) * 0.25;
-        vec3 col = mix(vec3(0.24, 0.56, 0.80), vec3(0.73, 0.90, 0.99), smoothstep(0.85, 0.05, r));
-        col += vec3(0.92, 0.97, 1.0) * (ring + ring2);
-        gl_FragColor = vec4(col, (glow * 0.52 + ring * 0.62 + ring2 * 0.42) * uAlpha);
+        vec3 col = mix(vec3(0.09, 0.56, 0.35), vec3(0.95, 0.8, 0.34), smoothstep(0.85, 0.05, r));
+        col += vec3(0.75, 0.92, 1.0) * (ring + ring2);
+        gl_FragColor = vec4(col, (glow * 0.48 + ring * 0.58 + ring2 * 0.38) * uAlpha);
       }
     `,
   });
@@ -97,9 +97,9 @@ export function createHeroDGObjects(enableExtruded: boolean): HeroDGObjectsHandl
         float diag = (exp(-abs(r45.x) * 55.0) * exp(-abs(r45.y) * 11.0) +
                       exp(-abs(r45.y) * 55.0) * exp(-abs(r45.x) * 11.0)) * 0.55;
         float pulse = 0.85 + 0.15 * sin(uTime * 3.2);
-        vec3 ice = vec3(0.62, 0.88, 1.0);
-        vec3 white = vec3(0.97, 0.99, 1.0);
-        vec3 col = white * (core * 1.65 + (spikeV + spikeH) * 0.72) + ice * (halo * 0.88 + diag);
+        vec3 warmGold = vec3(1.0, 0.86, 0.4);
+        vec3 white = vec3(1.0, 0.98, 0.92);
+        vec3 col = white * (core * 1.65 + (spikeV + spikeH) * 0.72) + warmGold * (halo * 0.88 + diag);
         float a = clamp(core + halo * 0.65 + (spikeV + spikeH) * 0.85 + diag, 0.0, 1.0) * pulse * uAlpha;
         gl_FragColor = vec4(col, a);
       }
@@ -174,7 +174,7 @@ export function createHeroDGObjects(enableExtruded: boolean): HeroDGObjectsHandl
 
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
-    const palette = [DG_COLORS.snow, DG_COLORS.iceBlue, DG_COLORS.borealisTeal, DG_COLORS.glacierCyan];
+    const palette = ['#FFE082', '#FF3B4E', '#22D172', '#BAE6FD'];
 
     for (let i = 0; i < countPerLetter; i++) {
       const aD = (i / countPerLetter) * Math.PI * 2 + rng() * 0.25;
@@ -203,13 +203,13 @@ export function createHeroDGObjects(enableExtruded: boolean): HeroDGObjectsHandl
     if (instG.instanceColor) instG.instanceColor.needsUpdate = true;
     group.add(instD, instG);
 
-    // Regal 3D extruded chrome-silver & ice DG monogram centerpiece for Scene 06 greeting crown
+    // Regal 3D extruded festive metallic gold DG monogram centerpiece for Scene 06 greeting crown
     const monoMat = new THREE.MeshStandardMaterial({
-      color: '#EAF6FF',
-      emissive: '#4794C4',
-      emissiveIntensity: 0.68,
-      metalness: 0.96,
-      roughness: 0.12,
+      color: '#FFE082',
+      emissive: '#9B6B12',
+      emissiveIntensity: 0.62,
+      metalness: 0.94,
+      roughness: 0.16,
       transparent: true,
       opacity: 0,
     });
