@@ -180,10 +180,10 @@ export function renderDGArtworkToCanvas(
   const cellH = height / Math.max(1, artwork.rows);
   const cellSize = Math.min(cellW, cellH);
 
-  // 3 weight/size buckets tied strictly to actual grid cell size (eliminates gaps & overlaps!)
-  const f0 = Math.max(5, Math.round(cellSize * 1.02));
-  const f1 = Math.max(6, Math.round(cellSize * 1.18));
-  const f2 = Math.max(7, Math.round(cellSize * 1.32));
+  // 3 weight/size buckets tied strictly to actual grid cell size (larger crisp D/G letters)
+  const f0 = Math.max(7, Math.round(cellSize * 1.35));
+  const f1 = Math.max(9, Math.round(cellSize * 1.56));
+  const f2 = Math.max(11, Math.round(cellSize * 1.76));
   const fonts = [
     `500 ${f0}px Georgia, serif`,
     `600 ${f1}px Georgia, serif`,

@@ -41,34 +41,34 @@ interface GiftParticleUnit {
   seed: number;
 }
 
-// Gift tosses anchored strictly to Santa's waving hand on the exact cubic Bezier flightCurve
+// Gift tosses anchored cleanly to the high arc of Santa's circular 3D loop (all burst before center blast at 0.74)
 export const GIFT_TRAJECTORIES: GiftTrajectory[] = [
   {
-    tossTime: 0.24,
-    duration: 0.24,
-    startPos: new THREE.Vector3(-7.11, 3.22, 0.11),
-    peakOffset: new THREE.Vector3(0.55, 1.15, 0.3),
-    landPos: new THREE.Vector3(-4.1, -2.55, 0.55),
+    tossTime: 0.15,
+    duration: 0.2,
+    startPos: new THREE.Vector3(-5.08, 2.68, 0.86),
+    peakOffset: new THREE.Vector3(0.45, 0.95, 0.2),
+    landPos: new THREE.Vector3(-3.4, -2.5, 0.65),
     colorHex: '#FF384C', // ruby red box + gold ribbon
     ribbonHex: '#FFE478',
     seed: 1,
   },
   {
-    tossTime: 0.44,
-    duration: 0.24,
-    startPos: new THREE.Vector3(-2.36, 3.53, 0.11),
-    peakOffset: new THREE.Vector3(0.45, 1.05, -0.15),
-    landPos: new THREE.Vector3(0.2, -2.35, 0.45),
+    tossTime: 0.26,
+    duration: 0.2,
+    startPos: new THREE.Vector3(0.78, 3.61, 1.2),
+    peakOffset: new THREE.Vector3(0.35, 0.85, -0.1),
+    landPos: new THREE.Vector3(0.25, -2.35, 0.55),
     colorHex: '#1FD170', // emerald green box + gold ribbon
     ribbonHex: '#FFE478',
     seed: 2,
   },
   {
-    tossTime: 0.62,
-    duration: 0.22,
-    startPos: new THREE.Vector3(1.84, 3.63, 0.14),
-    peakOffset: new THREE.Vector3(0.4, 0.95, 0.25),
-    landPos: new THREE.Vector3(4.25, -2.4, 0.5),
+    tossTime: 0.36,
+    duration: 0.18,
+    startPos: new THREE.Vector3(4.98, 1.43, 0.04),
+    peakOffset: new THREE.Vector3(-0.3, 0.9, 0.2),
+    landPos: new THREE.Vector3(3.85, -2.4, 0.5),
     colorHex: '#F2C144', // gleaming gold box + crimson ribbon
     ribbonHex: '#FF3B4E',
     seed: 3,

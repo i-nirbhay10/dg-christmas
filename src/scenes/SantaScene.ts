@@ -374,15 +374,76 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
   const group = new THREE.Group();
   group.add(mesh);
 
-  // Smooth wide sweeping Bezier sky arc across viewport (enters & clears cleanly off-screen)
-  const flightCurve = new THREE.CubicBezierCurve3(
-    new THREE.Vector3(-12.2, 0.95, 0.2),
-    new THREE.Vector3(-3.4, 3.25, -0.35),
-    new THREE.Vector3(3.2, 1.55, 0.35),
-    new THREE.Vector3(12.2, 3.35, -0.25)
+  // Expanding luminous radial shockwave ring triggered when Santa reaches center & blasts!
+  const blastRingGeo = new THREE.PlaneGeometry(24, 24);
+  const blastRingMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uProgress: { value: 0 },
+      uAlpha: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uProgress;
+      uniform float uAlpha;
+      varying vec2 vUv;
+      void main() {
+        if (uAlpha <= 0.004 || uProgress <= 0.001) discard;
+        vec2 c = (vUv - 0.5) * 2.0;
+        float d = length(c);
+        // Smooth radial flash core that dissolves outward quickly
+        float flash = exp(-d * d * mix(16.0, 2.2, uProgress)) * (1.0 - smoothstep(0.0, 0.62, uProgress));
+        // Primary expanding golden-ice shockwave ring
+        float r1 = mix(0.04, 0.92, 1.0 - pow(1.0 - uProgress, 3.0));
+        float ring1 = exp(-pow((d - r1) * 14.0, 2.0)) * (1.0 - uProgress);
+        // Trailing delicate crimson/cyan sparkle ring
+        float r2 = r1 * 0.68;
+        float ring2 = exp(-pow((d - r2) * 18.0, 2.0)) * (1.0 - smoothstep(0.15, 0.95, uProgress)) * 0.72;
+        vec3 col =
+          vec3(1.0, 0.96, 0.85) * (flash * 1.45) +
+          mix(vec3(1.0, 0.82, 0.34), vec3(0.55, 0.88, 1.0), uProgress) * (ring1 * 1.25) +
+          mix(vec3(1.0, 0.32, 0.45), vec3(0.95, 0.98, 1.0), uProgress) * ring2;
+        float alpha = clamp(flash + ring1 + ring2, 0.0, 1.0) * uAlpha;
+        if (alpha < 0.005) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+  const blastRingMesh = new THREE.Mesh(blastRingGeo, blastRingMat);
+  blastRingMesh.position.set(0, 0.45, 0.25);
+  blastRingMesh.visible = false;
+  blastRingMesh.renderOrder = 3;
+  group.add(blastRingMesh);
+
+  // Continuous C2 3D flight path:
+  // 1) Enters smoothly from left sky -> 2) Full graceful 360° circular loop -> 3) Glides to dead center (0, 0.45, 0.25)!
+  const flightCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(-13.2, 1.15, 0.2),   // Enter left off-screen
+      new THREE.Vector3(-7.6, 1.15, 0.4),    // Glide onto loop entry
+      new THREE.Vector3(-4.5, 2.95, 0.95),   // Loop climb (upper-left, forward depth)
+      new THREE.Vector3(0.0, 3.65, 1.25),    // Loop apex (top center)
+      new THREE.Vector3(4.5, 2.55, 0.5),     // Loop right arc
+      new THREE.Vector3(4.7, -0.55, -0.75),  // Loop descending back-right
+      new THREE.Vector3(0.0, -1.65, -1.35),  // Loop bottom sweeping gracefully back-left
+      new THREE.Vector3(-4.6, -0.45, -0.75), // Loop closing lower-left
+      new THREE.Vector3(-3.2, 0.95, 0.05),   // Sweeping smoothly inward toward center
+      new THREE.Vector3(0.0, 0.45, 0.25),    // Exact center target (blast point!)
+    ],
+    false,
+    'centripetal',
+    0.5
   );
 
-  // Precalculate 256-sample flat lookup table for flightCurve (eliminates 380 Vector3 allocations/frame!)
+  // Precalculate 256-sample flat lookup table for flightCurve (zero per-frame Vector3 allocations!)
   const LUT_STEPS = 256;
   const curveLUT = new Float32Array((LUT_STEPS + 1) * 3);
   const tmpPt = new THREE.Vector3();
@@ -423,22 +484,39 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
       if (!group.visible) return;
 
       const t = Math.max(0, Math.min(1, progress));
-      flightCurve.getPoint(t, tmpPt);
-      flightCurve.getTangent(t, tmpTan);
+      // Flight completes at t = 0.74 right at dead center (0, 0.45, 0.25); blast plays from 0.74 -> 1.00!
+      const BLAST_START = 0.74;
+      const flightT = Math.min(1, t / BLAST_START);
+      const blastRaw = t > BLAST_START ? Math.min(1, (t - BLAST_START) / (1 - BLAST_START)) : 0;
+      const blastEase = 1 - Math.pow(1 - blastRaw, 3);
+      const blastFade = blastRaw <= 0 ? 1 : 1 - blastRaw * blastRaw * (3 - 2 * blastRaw);
+
+      flightCurve.getPoint(flightT, tmpPt);
+      flightCurve.getTangent(Math.min(0.995, flightT), tmpTan);
       const px = tmpPt.x;
       const py = tmpPt.y;
       const pz = tmpPt.z;
-      const bankPitch = Math.atan2(tmpTan.y, Math.max(0.1, tmpTan.x)) * 0.42;
-      const cs = Math.cos(bankPitch);
-      const sn = Math.sin(bankPitch);
 
-      const sleighScale = 0.9;
+      // Smooth 3D Y-yaw turns Santa naturally around the circular loop while staying upright!
+      const yaw = Math.atan2(-tmpTan.z, tmpTan.x);
+      const cy = Math.cos(yaw);
+      const sy = Math.sin(yaw);
+      const horizSpeed = Math.max(0.8, Math.hypot(tmpTan.x, tmpTan.z));
+      const bankPitch = Math.atan2(tmpTan.y, horizSpeed) * 0.38;
+      const cp = Math.cos(bankPitch);
+      const sp = Math.sin(bankPitch);
+
+      // Gentle final flare zoom right before bursting at center
+      const preBlastScale = 1 + Math.max(0, (flightT - 0.85) / 0.15) * 0.14;
+      const sleighScale = 0.9 * preBlastScale;
       const placeLocal = (idx: number, lx: number, ly: number, lz: number) => {
-        const rx = (lx * cs - ly * sn) * sleighScale;
-        const ry = (lx * sn + ly * cs) * sleighScale;
-        posArr[idx * 3] = px + rx;
-        posArr[idx * 3 + 1] = py + ry;
-        posArr[idx * 3 + 2] = pz + lz * sleighScale;
+        // Apply pitch in sleigh forward/up plane, then yaw smoothly around Y for 3D loop turns
+        const ptx = (lx * cp - ly * sp) * sleighScale;
+        const pty = (lx * sp + ly * cp) * sleighScale;
+        const ptz = lz * sleighScale;
+        posArr[idx * 3] = px + ptx * cy - ptz * sy;
+        posArr[idx * 3 + 1] = py + pty;
+        posArr[idx * 3 + 2] = pz + ptx * sy + ptz * cy;
       };
 
       // Sleigh & Santa
@@ -448,7 +526,7 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
       }
 
       // Twin galloping reindeer ahead of sleigh (zero-allocation precomputed trig tables)
-      const speed = reducedMotion ? 0.38 : 1.55;
+      const speed = reducedMotion ? 0.38 : 1.75;
       precomputeRigTrig(evaluateReindeerGallop(globalTime, speed), rigTrig1);
       precomputeRigTrig(evaluateReindeerGallop(globalTime + 0.22, speed), rigTrig2);
       for (let i = 0; i < deerSub.length; i++) {
@@ -465,10 +543,10 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
         placeLocal(reinStart + i, reinLocal[i * 3], reinLocal[i * 3 + 1], reinLocal[i * 3 + 2]);
       }
 
-      // Flowing stardust flight trail read directly from flat LUT (hide before sleigh enters instead of bunching!)
+      // Flowing stardust loop trail following the exact circular 3D path behind Santa
       for (let i = 0; i < trailCount; i++) {
         const tr = trailOffsets[i];
-        const sampleT = t - tr.back * 0.036;
+        const sampleT = flightT - tr.back * 0.024;
         if (sampleT <= 0.01) {
           posArr[(trailStart + i) * 3] = 0;
           posArr[(trailStart + i) * 3 + 1] = 0;
@@ -476,24 +554,37 @@ export function createSantaScene(atlasTexture: THREE.Texture, isMobile = false):
           continue;
         }
         const lutIdx = Math.min(LUT_STEPS, Math.round(sampleT * LUT_STEPS)) * 3;
-        posArr[(trailStart + i) * 3] = curveLUT[lutIdx] - 2.2 + Math.sin(globalTime * 2 + tr.phase * 12) * 0.15;
-        posArr[(trailStart + i) * 3 + 1] = curveLUT[lutIdx + 1] - 0.65 + tr.y;
-        posArr[(trailStart + i) * 3 + 2] = curveLUT[lutIdx + 2] + tr.z;
+        posArr[(trailStart + i) * 3] = curveLUT[lutIdx] + Math.sin(globalTime * 2.4 + tr.phase * 12) * 0.18;
+        posArr[(trailStart + i) * 3 + 1] = curveLUT[lutIdx + 1] - 0.32 + tr.y * 0.85;
+        posArr[(trailStart + i) * 3 + 2] = curveLUT[lutIdx + 2] + tr.z * 0.7;
       }
 
       posAttr.needsUpdate = true;
+
+      // Trigger smooth luminous radial blast + expanding shockwave ring at dead center (0, 0.45, 0.25)!
       mat.uniforms.uTime.value = globalTime;
-      mat.uniforms.uGlobalAlpha.value = visibility;
+      mat.uniforms.uGlobalAlpha.value = visibility * blastFade;
+      mat.uniforms.uExplode.value = blastEase * (reducedMotion ? 0.65 : 1.45);
+      mat.uniforms.uExplodeCenter.value.set(0, 0.45, 0.25);
+      mat.uniforms.uGlowIntensity.value = 1.15 + Math.sin(blastRaw * Math.PI) * 1.15;
       mat.uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
-      mat.uniforms.uTransitionEnergy.value = Math.max(0, (1 - visibility) * 0.22);
-      mat.uniforms.uFlowDir.value.set(0.7, -0.35);
-      mat.uniforms.uBeatPulse.value = beatPulse;
+      mat.uniforms.uTransitionEnergy.value =
+        Math.max(0, (1 - visibility) * 0.22) + blastRaw * 0.65;
+      mat.uniforms.uBeatPulse.value = beatPulse + Math.sin(blastRaw * Math.PI) * 0.8;
       mat.uniforms.uAudioHigh.value = audioHigh;
+
+      blastRingMesh.visible = blastRaw > 0.002 && blastRaw < 0.998;
+      if (blastRingMesh.visible) {
+        blastRingMat.uniforms.uProgress.value = blastRaw;
+        blastRingMat.uniforms.uAlpha.value = visibility;
+      }
     },
     setParallax: (x, y) => {
       mat.uniforms.uParallax.value.set(x, y);
     },
     dispose: () => {
+      blastRingGeo.dispose();
+      blastRingMat.dispose();
       geo.dispose();
       mat.dispose();
     },

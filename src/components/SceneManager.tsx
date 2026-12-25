@@ -73,8 +73,8 @@ const STORY_FLOW: readonly StoryBeat[] = [
     chapter: 'greeting',
     morphFrom: 'opening_scatter',
     morphTo: 'greeting',
-    morphSpan: 3.6,
-    holdSpan: 5.4,
+    morphSpan: 2.0,
+    holdSpan: 2.6,
     swirlAmp: 2.1,
     spread: 0.38,
   },
@@ -83,8 +83,8 @@ const STORY_FLOW: readonly StoryBeat[] = [
     chapter: 'greeting',
     morphFrom: 'greeting',
     morphTo: 'opening_scatter',
-    morphSpan: 3.0,
-    holdSpan: 0.1,
+    morphSpan: 1.5,
+    holdSpan: 0.0,
     swirlAmp: 1.8,
     spread: 0.38,
   },
@@ -93,8 +93,8 @@ const STORY_FLOW: readonly StoryBeat[] = [
     chapter: 'greeting',
     morphFrom: 'opening_scatter',
     morphTo: 'opening_scatter',
-    morphSpan: 15.0,
-    holdSpan: 9.0,
+    morphSpan: 3.8,
+    holdSpan: 1.7,
     swirlAmp: 0,
     spread: 0,
   },
@@ -103,8 +103,8 @@ const STORY_FLOW: readonly StoryBeat[] = [
     chapter: 'greeting',
     morphFrom: 'opening_scatter',
     morphTo: 'opening_scatter',
-    morphSpan: 3.4,
-    holdSpan: 0.2,
+    morphSpan: 1.5,
+    holdSpan: 0.0,
     swirlAmp: 0,
     spread: 0,
   },
@@ -113,8 +113,8 @@ const STORY_FLOW: readonly StoryBeat[] = [
     chapter: 'opening',
     morphFrom: 'opening_scatter',
     morphTo: 'opening_genesis',
-    morphSpan: 5.2,
-    holdSpan: 2.8,
+    morphSpan: 2.8,
+    holdSpan: 1.3,
     swirlAmp: 0.72,
     spread: 0.3,
   },
@@ -123,8 +123,8 @@ const STORY_FLOW: readonly StoryBeat[] = [
     chapter: 'tree',
     morphFrom: 'opening_genesis',
     morphTo: 'tree',
-    morphSpan: 3.8,
-    holdSpan: 0.4,
+    morphSpan: 2.0,
+    holdSpan: 0.1,
     swirlAmp: 2.4,
     spread: 0.36,
   },
@@ -134,7 +134,7 @@ const STORY_FLOW: readonly StoryBeat[] = [
     morphFrom: 'tree',
     morphTo: 'tree',
     morphSpan: 0.01,
-    holdSpan: 4.6,
+    holdSpan: 2.6,
     swirlAmp: 0,
     spread: 0,
   },
@@ -143,7 +143,7 @@ const STORY_FLOW: readonly StoryBeat[] = [
     chapter: 'reindeer',
     morphFrom: 'tree',
     morphTo: 'opening_scatter',
-    morphSpan: 1.4,
+    morphSpan: 0.9,
     holdSpan: 0.0,
     swirlAmp: 2.0,
     spread: 0.34,
@@ -154,7 +154,7 @@ const STORY_FLOW: readonly StoryBeat[] = [
     morphFrom: 'opening_scatter',
     morphTo: 'opening_scatter',
     morphSpan: 0.01,
-    holdSpan: 6.2,
+    holdSpan: 3.8,
     swirlAmp: 0,
     spread: 0,
   },
@@ -164,11 +164,24 @@ const STORY_FLOW: readonly StoryBeat[] = [
     morphFrom: 'opening_scatter',
     morphTo: 'opening_scatter',
     morphSpan: 0.01,
-    holdSpan: 8.6,
+    holdSpan: 6.4,
     swirlAmp: 0,
     spread: 0,
   },
 ] as const;
+
+const STORY_BEAT_OFFSETS: number[] = [];
+let storyTotalSum = 0;
+for (let i = 0; i < STORY_FLOW.length; i++) {
+  STORY_BEAT_OFFSETS.push(storyTotalSum);
+  storyTotalSum += STORY_FLOW[i].morphSpan + STORY_FLOW[i].holdSpan;
+}
+
+/** Lightweight zero-re-render clock read by the top animation timer pill. */
+export const storyClock = {
+  elapsed: 0,
+  total: storyTotalSum,
+};
 
 function smootherstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -438,6 +451,8 @@ export function SceneManager({
       } else if (beat.id === 'tree_release') {
         // Start reindeer right at the beginning of Chapter III (zero dead waiting!)
         story.reindeerProgress = 0;
+      } else if (index === 0) {
+        storyClock.elapsed = 0;
       }
 
       if (beat.chapter !== story.lastChapter) {
@@ -608,6 +623,12 @@ export function SceneManager({
         story.beatElapsed += dt;
         const speedFactor = reducedMotion ? 0.82 : 1.0;
         const totalBeatSpan = (beat.morphSpan + beat.holdSpan) / speedFactor;
+        storyClock.total = storyTotalSum / speedFactor;
+        storyClock.elapsed = Math.min(
+          storyClock.total,
+          STORY_BEAT_OFFSETS[story.beatIndex] / speedFactor +
+            Math.min(totalBeatSpan, story.beatElapsed)
+        );
         const morphDuration = beat.morphSpan / speedFactor;
         const rawMorph =
           morphDuration <= 0.05
@@ -739,27 +760,24 @@ export function SceneManager({
 
           case 'santa_flight': {
             story.santaProgress = beatProgress;
-            const exitBlend = smootherstep((beatProgress - 0.78) / 0.22);
-            tMainAlpha = exitBlend * 0.34;
-            tFloorAlpha = 0.12;
-            tOrnamentAlpha = 0.18;
-            tStreakAlpha = 0.24 + exitBlend * 0.25;
-            tSantaVis =
-              smootherstep(Math.min(1, beatProgress * 5.0)) *
-              (1 - smootherstep(Math.max(0, (beatProgress - 0.84) / 0.16)));
-            tCamX = -0.4 + beatProgress * 0.8 + pointerSmooth.x * 0.25;
-            tCamZ = baseZ + 0.65;
-            tCamY = 0.35;
-            tWarmth = 0.62;
-            tAurora = 1.15;
-            tTransEnergy = exitBlend * 0.75;
-            tFlowX = 0.25;
-            tFlowY = -0.62; // cascading snow curtain transitions directly into the winter greeting wreath
-            tFog = exitBlend * 0.58;
-            tAuroraPulse = exitBlend * 0.85;
-            tFrostBloom = exitBlend * 0.48;
-            tRotY = Math.sin(elapsed * 0.14) * 0.06;
-            accentTarget.set(DG_COLORS.auroraViolet);
+            const blastT = beatProgress > 0.74 ? (beatProgress - 0.74) / 0.26 : 0;
+            const blastFlash = blastT > 0 ? Math.sin(blastT * Math.PI) : 0;
+            tMainAlpha = 0;
+            tFloorAlpha = 0.08 + blastFlash * 0.28;
+            tOrnamentAlpha = 0.12;
+            tStreakAlpha = 0.16 + blastFlash * 0.42;
+            tSantaVis = smootherstep(Math.min(1, beatProgress * 6.0));
+            tCamX = pointerSmooth.x * 0.28;
+            tCamZ = baseZ + 0.65 - Math.sin(Math.min(1, beatProgress / 0.74) * Math.PI) * 0.5 + blastT * 0.45;
+            tCamY = 0.4;
+            tLookY = 0.4;
+            tWarmth = 0.52 + blastFlash * 0.45;
+            tAurora = 1.15 + blastFlash * 0.5;
+            tFog = blastFlash * 0.4;
+            tAuroraPulse = blastFlash * 1.0;
+            tFrostBloom = blastFlash * 0.85;
+            tRotY = 0;
+            accentTarget.set(blastT > 0 ? DG_COLORS.snow : DG_COLORS.auroraViolet);
             break;
           }
 
@@ -891,41 +909,45 @@ export function SceneManager({
 
         emitUI(beat.chapter, showTagline, showGreeting, showFinaleCaption);
 
-        // Beat-snapped progression (skip beat wait on tree_release so reindeer glides in with zero delay!)
+        // Beat-snapped progression; after santa_flight's blast completes, restart the loop immediately!
         const overtime = story.beatElapsed - totalBeatSpan;
         if (
           overtime >= 0 &&
-          (beat.id === 'tree_release' || !audio.isPlaying || audio.isBeatFrame || overtime >= 0.85)
+          (beat.id === 'tree_release' ||
+            beat.id === 'santa_flight' ||
+            !audio.isPlaying ||
+            audio.isBeatFrame ||
+            overtime >= 0.35)
         ) {
           const nextIdx = (story.beatIndex + 1) % STORY_FLOW.length;
           enterBeat(nextIdx);
         }
       }
 
-      // Critically-damped interpolation across every visual parameter (butter-smooth!)
-      smooth.mainAlpha = damp(smooth.mainAlpha, tMainAlpha, 3.2, dt);
-      smooth.floorAlpha = damp(smooth.floorAlpha, tFloorAlpha, 2.6, dt);
-      smooth.starAlpha = damp(smooth.starAlpha, tStarAlpha, 2.8, dt);
-      smooth.streakAlpha = damp(smooth.streakAlpha, tStreakAlpha, 2.6, dt);
-      smooth.ornamentAlpha = damp(smooth.ornamentAlpha, tOrnamentAlpha, 2.4, dt);
-      smooth.monogramAlpha = damp(smooth.monogramAlpha, tMonogramAlpha, 2.8, dt);
-      smooth.reindeerVis = damp(smooth.reindeerVis, tReindeerVis, 3.5, dt);
-      smooth.santaVis = damp(smooth.santaVis, tSantaVis, 3.5, dt);
-      smooth.camX = damp(smooth.camX, tCamX, 1.8, dt);
-      smooth.camY = damp(smooth.camY, tCamY, 1.8, dt);
-      smooth.camZ = damp(smooth.camZ, tCamZ, 1.7, dt);
-      smooth.lookY = damp(smooth.lookY, tLookY, 1.8, dt);
-      smooth.rotY = damp(smooth.rotY, tRotY, 2.6, dt);
-      smooth.warmth = damp(smooth.warmth, tWarmth, 2.0, dt);
-      smooth.aurora = damp(smooth.aurora, tAurora, 2.0, dt);
-      smooth.transEnergy = damp(smooth.transEnergy, tTransEnergy, 3.0, dt);
-      smooth.flowX = damp(smooth.flowX, tFlowX, 2.4, dt);
-      smooth.flowY = damp(smooth.flowY, tFlowY, 2.4, dt);
-      smooth.waveAmp = damp(smooth.waveAmp, tWaveAmp, 2.8, dt);
-      smooth.fog = damp(smooth.fog, tFog, 2.2, dt);
-      smooth.auroraPulse = damp(smooth.auroraPulse, tAuroraPulse, 2.4, dt);
-      smooth.frostBloom = damp(smooth.frostBloom, tFrostBloom, 2.5, dt);
-      smooth.finaleOpacity = damp(smooth.finaleOpacity, tFinaleOpacity, 3.0, dt);
+      // Critically-damped interpolation tuned to match brisk 2x chapter pacing
+      smooth.mainAlpha = damp(smooth.mainAlpha, tMainAlpha, 4.4, dt);
+      smooth.floorAlpha = damp(smooth.floorAlpha, tFloorAlpha, 3.6, dt);
+      smooth.starAlpha = damp(smooth.starAlpha, tStarAlpha, 4.0, dt);
+      smooth.streakAlpha = damp(smooth.streakAlpha, tStreakAlpha, 3.6, dt);
+      smooth.ornamentAlpha = damp(smooth.ornamentAlpha, tOrnamentAlpha, 3.4, dt);
+      smooth.monogramAlpha = damp(smooth.monogramAlpha, tMonogramAlpha, 4.0, dt);
+      smooth.reindeerVis = damp(smooth.reindeerVis, tReindeerVis, 4.8, dt);
+      smooth.santaVis = damp(smooth.santaVis, tSantaVis, 4.8, dt);
+      smooth.camX = damp(smooth.camX, tCamX, 2.5, dt);
+      smooth.camY = damp(smooth.camY, tCamY, 2.5, dt);
+      smooth.camZ = damp(smooth.camZ, tCamZ, 2.4, dt);
+      smooth.lookY = damp(smooth.lookY, tLookY, 2.5, dt);
+      smooth.rotY = damp(smooth.rotY, tRotY, 3.4, dt);
+      smooth.warmth = damp(smooth.warmth, tWarmth, 2.8, dt);
+      smooth.aurora = damp(smooth.aurora, tAurora, 2.8, dt);
+      smooth.transEnergy = damp(smooth.transEnergy, tTransEnergy, 4.0, dt);
+      smooth.flowX = damp(smooth.flowX, tFlowX, 3.2, dt);
+      smooth.flowY = damp(smooth.flowY, tFlowY, 3.2, dt);
+      smooth.waveAmp = damp(smooth.waveAmp, tWaveAmp, 3.6, dt);
+      smooth.fog = damp(smooth.fog, tFog, 3.0, dt);
+      smooth.auroraPulse = damp(smooth.auroraPulse, tAuroraPulse, 3.2, dt);
+      smooth.frostBloom = damp(smooth.frostBloom, tFrostBloom, 3.4, dt);
+      smooth.finaleOpacity = damp(smooth.finaleOpacity, tFinaleOpacity, 4.4, dt);
       accentCurrent.lerp(accentTarget, 1 - Math.exp(-1.6 * dt));
 
       mainEngine.setGlobalAlpha(smooth.mainAlpha);
@@ -943,7 +965,7 @@ export function SceneManager({
       giftScene.update(
         elapsed,
         story.santaProgress,
-        smooth.santaVis,
+        smooth.santaVis * (story.santaProgress < 0.72 ? 1 : 0),
         reducedMotion,
         () => audioManager.playGiftOpenSfx(),
         beatPulse,

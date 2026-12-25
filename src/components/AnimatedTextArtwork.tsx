@@ -72,9 +72,9 @@ export function AnimatedTextArtwork({
     const cellSize = Math.min(cellW, cellH);
 
     const fonts = [
-      `500 ${Math.max(5, Math.round(cellSize * 1.02))}px Georgia, serif`,
-      `600 ${Math.max(6, Math.round(cellSize * 1.18))}px Georgia, serif`,
-      `700 ${Math.max(7, Math.round(cellSize * 1.32))}px Georgia, serif`,
+      `500 ${Math.max(7, Math.round(cellSize * 1.35))}px Georgia, serif`,
+      `600 ${Math.max(9, Math.round(cellSize * 1.56))}px Georgia, serif`,
+      `700 ${Math.max(11, Math.round(cellSize * 1.76))}px Georgia, serif`,
     ];
 
     const rng = createSeededRandom(202612 + replayKey);
@@ -94,10 +94,10 @@ export function AnimatedTextArtwork({
       const startY = Math.max(10, Math.min(ch - 10, ch * 0.5 + Math.sin(angle) * rad * ch));
 
       const distFromCenter = Math.min(1, Math.hypot((g.nx - 0.5) * 1.5, (g.ny - 0.5) * 1.5));
-      // Strong outlines & central facial features lock into place first!
+      // Strong outlines & central facial features lock into place first (snappy stagger)
       const delay = Math.max(
         0,
-        Math.min(0.46, (1 - g.edge) * 0.22 + distFromCenter * 0.16 + rng() * 0.1)
+        Math.min(0.32, (1 - g.edge) * 0.16 + distFromCenter * 0.11 + rng() * 0.08)
       );
 
       const colors: string[] = new Array(LUT_LAST + 1);
@@ -126,7 +126,7 @@ export function AnimatedTextArtwork({
 
     const reducedMotion =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const totalDuration = reducedMotion ? 0.55 : 2.35;
+    const totalDuration = reducedMotion ? 0.35 : 1.05;
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -154,7 +154,7 @@ export function AnimatedTextArtwork({
       for (let i = 0; i < n; i++) {
         const pt = particles[i];
         if (pt.settled) continue;
-        const asmRaw = Math.max(0, Math.min(1, (p - pt.delay) / 0.52));
+        const asmRaw = Math.max(0, Math.min(1, (p - pt.delay) / 0.62));
         if (asmRaw >= 0.995 || p >= 1) {
           if (pt.weight !== sWeight) {
             settledCtx.font = fonts[pt.weight];
@@ -192,7 +192,7 @@ export function AnimatedTextArtwork({
           const pt = particles[i];
           if (pt.settled) continue;
 
-          const asmRaw = Math.max(0, Math.min(1, (p - pt.delay) / 0.52));
+          const asmRaw = Math.max(0, Math.min(1, (p - pt.delay) / 0.62));
           // Quintic ease-out for graceful magnetic snap onto exact pixel coordinate
           const inv = 1 - asmRaw;
           const ease = 1 - inv * inv * inv * inv * inv;

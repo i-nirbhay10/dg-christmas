@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCcw, Wand2, UserPen, Check, X } from 'lucide-react';
 import { EXPERIENCE_CONFIG, SCENES, StoryChapterId } from '@/config/experience';
 import { AudioController } from './AudioController';
+import { TopTimer } from './TopTimer';
 
 interface ExperienceControlsProps {
   activeChapter: StoryChapterId;
@@ -63,6 +64,11 @@ export function ExperienceControls({
             {activeScene.shortTitle}
           </p>
         </div>
+      </div>
+
+      {/* Centered Top Christmas Countdown Timer */}
+      <div className="pointer-events-none fixed inset-x-0 top-16 flex justify-center px-4 md:top-7">
+        <TopTimer />
       </div>
 
       {/* Right Controls: Name, Photo-to-DG Studio, Audio */}
@@ -133,7 +139,7 @@ export function ExperienceControls({
           type="button"
           onClick={onOpenUpload}
           aria-label="Turn your photo into art"
-          className="flex h-9 items-center gap-1.5 rounded-full border border-[#BAE6FD]/70 bg-gradient-to-r from-[#7DD3FC]/28 via-[#BAE6FD]/30 to-[#E8F5FF]/24 px-3.5 text-[11px] font-semibold tracking-[0.14em] text-[#F5FAFF] uppercase shadow-[0_0_20px_rgba(125,211,252,0.3)] backdrop-blur-md transition hover:border-white hover:shadow-[0_0_28px_rgba(125,211,252,0.5)] active:scale-[0.98]"
+          className="dg-cta-blink flex h-9 items-center gap-1.5 rounded-full border border-[#BAE6FD]/70 bg-gradient-to-r from-[#7DD3FC]/28 via-[#BAE6FD]/30 to-[#E8F5FF]/24 px-3.5 text-[11px] font-semibold tracking-[0.14em] text-[#F5FAFF] uppercase backdrop-blur-md transition hover:border-white hover:opacity-100 active:scale-[0.98]"
         >
           <Wand2 className="h-3.5 w-3.5 text-[#E8F5FF]" />
           <span className="hidden sm:inline">Turn Photo into Art</span>

@@ -6,7 +6,7 @@ import {
 import { withBasePath } from '@/config/experience';
 import { createSeededRandom } from '@/utils/particleSampler';
 
-export const DEFAULT_FINALE_IMAGE = withBasePath('/images/dg-team.jpg');
+export const DEFAULT_FINALE_IMAGE = withBasePath('/images/dg-team.jpg?v=2');
 
 // Power-of-two horizontal glyph strip (16 x 64x64 cells = 1024x64, uploaded ONCE at mount!)
 const TEAM_ATLAS_SLOTS = 16;
@@ -542,9 +542,10 @@ export function createFinaleImageScene(
    * them into GPU instanced buffers (zero per-frame fillText, zero per-frame texImage2D!).
    */
   const buildTeamGlyphInstances = (img: HTMLImageElement, worldW: number, worldH: number) => {
-    // 72x48 = 3,456 (desktop/HD4600) or 54x36 = 1,944 (mobile) square pixel cells (exact photo aspect ratio!)
-    const cols = isMobileTier ? 54 : 72;
-    const rows = Math.max(24, Math.round(cols / aspect));
+    // Cap the long side (72 desktop / 54 mobile) so portrait & landscape photos keep crisp square cells & fast GPU count!
+    const longCells = isMobileTier ? 54 : 72;
+    const cols = aspect >= 1 ? longCells : Math.max(28, Math.round(longCells * aspect));
+    const rows = aspect >= 1 ? Math.max(24, Math.round(longCells / aspect)) : longCells;
 
     const sampleCanvas = document.createElement('canvas');
     sampleCanvas.width = cols;
